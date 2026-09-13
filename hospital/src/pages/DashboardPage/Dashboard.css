@@ -1,0 +1,154 @@
+/* Dashboard surface styling matched to the Sidebar palette. */
+.stats-grid {
+  gap: 16px;
+  margin-top: 18px;
+  margin-bottom: 16px;
+}
+
+.stat-card,
+.metric-box {
+  min-height: 126px;
+  padding: 20px 22px;
+  border: 1px solid #dce6f0;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(16, 24, 45, 0.05);
+}
+
+.stat-label,
+.metric-label {
+  color: #8298b8;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.stat-value,
+.metric-value {
+  margin-top: 14px;
+  color: #10182d;
+  font-size: clamp(2rem, 2vw, 2.65rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+
+.stat-trend,
+.metric-note {
+  margin-top: 8px;
+  color: #8298b8;
+  font-size: 0.9rem;
+}
+
+.accent-blue {
+  border-top: 3px solid #08a9eb;
+  background: #f2fbff;
+}
+
+.accent-purple {
+  border-top: 3px solid #7587d8;
+  background: #f7f8ff;
+}
+
+.accent-orange {
+  border-top: 3px solid #f1ad4c;
+  background: #fffaf2;
+}
+
+.accent-green {
+  border-top: 3px solid #30c38c;
+  background: #f3fcf8;
+}
+
+.dashboard-lower {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(250px, 0.8fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.dashboard-lower .recent-patients {
+  grid-row: span 2;
+  margin-top: 0;
+}
+
+.panel {
+  border: 1px solid #dce6f0;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(16, 24, 45, 0.05);
+}
+
+.panel-header {
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid #edf1f6;
+}
+
+.panel-header h3,
+.occupancy-panel h3,
+.alerts-panel h3 {
+  margin: 0;
+  color: #10182d;
+  font-size: 1.05rem;
+  letter-spacing: 0;
+}
+
+.text-button {
+  color: #08a9eb;
+}
+
+.patient-row {
+  padding: 15px 20px;
+  border-top-color: #edf1f6;
+}
+
+.patient-avatar {
+  background: #e7f7ff;
+  color: #087eaf;
+}
+
+.occupancy-panel,
+.alerts-panel {
+  padding: 20px;
+}
+
+.occupancy-row {
+  grid-template-columns: 92px 1fr 58px;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.ward-label {
+  color: #42536d;
+  font-size: 0.92rem;
+}
+
+.progress-track {
+  height: 9px;
+  background: #e7edf4;
+}
+
+.ward-value {
+  color: #8298b8;
+  font-size: 0.85rem;
+}
+
+.alerts-list {
+  gap: 10px;
+}
+
+.alert-row {
+  min-height: 46px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  font-size: 0.86rem;
+}
+
+@media (max-width: 900px) {
+  .dashboard-lower {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-lower .recent-patients {
+    grid-row: auto;
+  }
+}
