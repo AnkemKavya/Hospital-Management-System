@@ -19,7 +19,7 @@ function DoctorsPage() {
         {doctors.map((doc) => (
           <div className="doctor-card" key={doc.name}>
             <div className="doctor-header">
-              <div className="doctor-avatar" style={{ background: '#d7c9ef' }}>{doc.initials}</div>
+              <div className="doctor-avatar">{doc.initials}</div>
               <div className="doctor-title">
                 <div className="doctor-name">{doc.name}</div>
                 <div className="doctor-specialty">{doc.specialty}</div>
