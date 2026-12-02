@@ -15,7 +15,7 @@ export const dashboardStats = [
   { label: 'TOTAL PATIENTS', value: '1,284', trend: '+18 this week', accent: 'blue' },
   { label: 'ACTIVE DOCTORS', value: '34', trend: '6 on leave', accent: 'purple' },
   { label: "TODAY'S APPOINTMENTS", value: '82', trend: '14 pending', accent: 'orange' },
-  { label: 'MONTHLY REVENUE', value: '$148,920', trend: '+12% vs last month', accent: 'green' },
+  { label: 'MONTHLY REVENUE', value: '₹1,48,920', trend: '+12% vs last month', accent: 'green' },
 ];
 
 export const recentPatients = [
@@ -61,20 +61,20 @@ export const admissions = [
 ];
 
 export const billingRows = [
-  { invoice: 'INV-1041', patient: 'Margaret Sullivan', date: 'Sep 10, 2026', service: 'Cardiology Consultation', total: '$480', insurance: '$380', balance: '$100', status: 'Partial' },
-  { invoice: 'INV-1042', patient: 'Robert Kauffman', date: 'Sep 7, 2026', service: 'Diabetes Management', total: '$320', insurance: '$320', balance: '$0', status: 'Paid' },
-  { invoice: 'INV-1043', patient: 'Aisha Thompson', date: 'Sep 9, 2026', service: 'Emergency Surgery', total: '$8,400', insurance: '$6,000', balance: '$2,400', status: 'Pending' },
-  { invoice: 'INV-1044', patient: 'Emily Nakamura', date: 'Aug 30, 2026', service: 'X-Ray + Cast', total: '$760', insurance: '$600', balance: '$160', status: 'Partial' },
-  { invoice: 'INV-1045', patient: 'Charles Okonkwo', date: 'Sep 10, 2026', service: 'ICU — 2 Days', total: '$3,200', insurance: '$2,800', balance: '$400', status: 'Pending' },
+  { invoice: 'INV-1041', patient: 'Margaret Sullivan', date: 'Sep 10, 2026', service: 'Cardiology Consultation', total: '₹480', insurance: '₹380', balance: '₹100', status: 'Partial' },
+  { invoice: 'INV-1042', patient: 'Robert Kauffman', date: 'Sep 7, 2026', service: 'Diabetes Management', total: '₹320', insurance: '₹320', balance: '₹0', status: 'Paid' },
+  { invoice: 'INV-1043', patient: 'Aisha Thompson', date: 'Sep 9, 2026', service: 'Emergency Surgery', total: '₹8,400', insurance: '₹6,000', balance: '₹2,400', status: 'Pending' },
+  { invoice: 'INV-1044', patient: 'Emily Nakamura', date: 'Aug 30, 2026', service: 'X-Ray + Cast', total: '₹760', insurance: '₹600', balance: '₹160', status: 'Partial' },
+  { invoice: 'INV-1045', patient: 'Charles Okonkwo', date: 'Sep 10, 2026', service: 'ICU — 2 Days', total: '₹3,200', insurance: '₹2,800', balance: '₹400', status: 'Pending' },
 ];
 
 export const pharmacyRows = [
-  { id: 'MED-01', name: 'Metformin 500mg', category: 'Antidiabetic', stock: 842, reorder: 200, expiry: 'Mar 2027', supplier: 'PharmaCorp', price: '$0.45', status: 'Active' },
-  { id: 'MED-02', name: 'Amlodipine 5mg', category: 'Antihypertensive', stock: 56, reorder: 100, expiry: 'Nov 2026', supplier: 'MediSupply', price: '$0.80', status: 'Low Stock' },
-  { id: 'MED-03', name: 'Amoxicillin 250mg', category: 'Antibiotic', stock: 620, reorder: 150, expiry: 'Jun 2027', supplier: 'PharmaCorp', price: '$0.35', status: 'Active' },
-  { id: 'MED-04', name: 'Ibuprofen 400mg', category: 'NSAID', stock: 1200, reorder: 300, expiry: 'Jan 2028', supplier: 'GenericMed', price: '$0.20', status: 'Active' },
-  { id: 'MED-05', name: 'Atorvastatin 20mg', category: 'Statin', stock: 38, reorder: 100, expiry: 'Sep 2026', supplier: 'MediSupply', price: '$1.20', status: 'Low Stock' },
-  { id: 'MED-06', name: 'Omeprazole 20mg', category: 'PPI', stock: 540, reorder: 200, expiry: 'Apr 2027', supplier: 'GenericMed', price: '$0.55', status: 'Active' },
+  { id: 'MED-01', name: 'Metformin 500mg', category: 'Antidiabetic', stock: 842, reorder: 200, expiry: 'Mar 2027', supplier: 'PharmaCorp', price: '₹0.45', status: 'Active' },
+  { id: 'MED-02', name: 'Amlodipine 5mg', category: 'Antihypertensive', stock: 56, reorder: 100, expiry: 'Nov 2026', supplier: 'MediSupply', price: '₹0.80', status: 'Low Stock' },
+  { id: 'MED-03', name: 'Amoxicillin 250mg', category: 'Antibiotic', stock: 620, reorder: 150, expiry: 'Jun 2027', supplier: 'PharmaCorp', price: '₹0.35', status: 'Active' },
+  { id: 'MED-04', name: 'Ibuprofen 400mg', category: 'NSAID', stock: 1200, reorder: 300, expiry: 'Jan 2028', supplier: 'GenericMed', price: '₹0.20', status: 'Active' },
+  { id: 'MED-05', name: 'Atorvastatin 20mg', category: 'Statin', stock: 38, reorder: 100, expiry: 'Sep 2026', supplier: 'MediSupply', price: '₹1.20', status: 'Low Stock' },
+  { id: 'MED-06', name: 'Omeprazole 20mg', category: 'PPI', stock: 540, reorder: 200, expiry: 'Apr 2027', supplier: 'GenericMed', price: '₹0.55', status: 'Active' },
 ];
 
 export const labRows = [

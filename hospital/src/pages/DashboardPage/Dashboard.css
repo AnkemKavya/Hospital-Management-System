@@ -696,3 +696,30 @@
     gap: 4px;
   }
 }
+
+
+.dashboard-page .clickable {
+  cursor: pointer;
+}
+
+.dashboard-page .chart-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dashboard-page .patient-row.clickable:hover,
+.dashboard-page .schedule-row.clickable:hover .schedule-event-card,
+.dashboard-page .alert-row.clickable:hover {
+  filter: brightness(0.98);
+  border-color: #9ad4c0;
+}
+
+.dashboard-page .calendar-count-badge {
+  cursor: pointer;
+}
+
+.dashboard-page .calendar-count-badge:hover {
+  background: #dff5ec;
+  border-color: #9ad4c0;
+}

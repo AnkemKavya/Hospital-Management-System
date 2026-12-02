@@ -1,6 +1,7 @@
-import { useState, useMemo } from 'react';
+import { useMemo } from 'react';
 import './App.css';
 import './components/Navbar.css';
+import { HospitalProvider, useHospital } from './context/HospitalContext';
 import Sidebar from './components/Sidebar/Sidebar';
 import LoginPage from './pages/LoginPage/LoginPage';
 import DashboardPage from './pages/DashboardPage/DashboardPage';
@@ -11,10 +12,11 @@ import AdmissionsPage from './pages/AdmissionsPage/AdmissionsPage';
 import BillingPage from './pages/BillingPage/BillingPage';
 import PharmacyPage from './pages/PharmacyPage/PharmacyPage';
 import LaboratoryPage from './pages/LaboratoryPage/LaboratoryPage';
+import ReportsPage from './pages/Reports/ReportsPage';
+import SettingsPage from './pages/Settings/SettingsPage';
 
-function App() {
-  const [activeNav, setActiveNav] = useState('Dashboard');
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+function AppShell() {
+  const { activeNav, currentUser, toast } = useHospital();
 
   const renderContent = useMemo(() => {
     switch (activeNav) {
@@ -32,29 +34,38 @@ function App() {
         return <PharmacyPage />;
       case 'Laboratory':
         return <LaboratoryPage />;
+      case 'Reports':
+        return <ReportsPage />;
+      case 'Settings':
+        return <SettingsPage />;
       default:
         return <DashboardPage />;
     }
   }, [activeNav]);
 
-  if (!isLoggedIn) {
-    return <LoginPage onLogin={() => setIsLoggedIn(true)} />;
+  if (!currentUser.isLoggedIn) {
+    return <LoginPage />;
   }
 
   return (
     <div className="app-shell">
-      <Sidebar
-        activeNav={activeNav}
-        setActiveNav={setActiveNav}
-        onLogout={() => {
-          setIsLoggedIn(false);
-          setActiveNav('Dashboard');
-        }}
-      />
+      <Sidebar />
       <main className="main-panel">{renderContent}</main>
+      {toast ? (
+        <div className={`hms-toast hms-toast-${toast.type}`} role="status" aria-live="polite">
+          {toast.message}
+        </div>
+      ) : null}
     </div>
   );
 }
 
-export default App;
+function App() {
+  return (
+    <HospitalProvider>
+      <AppShell />
+    </HospitalProvider>
+  );
+}
 
+export default App;

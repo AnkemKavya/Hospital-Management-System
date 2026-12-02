@@ -1,0 +1,93 @@
+.settings-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-sections-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.settings-panel-card {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.settings-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #edf4f1;
+}
+
+.settings-card-head h3 {
+  margin: 0;
+  font-size: 0.96rem;
+  color: #193D3B;
+}
+
+.settings-card-head p {
+  margin: 2px 0 0;
+  font-size: 0.75rem;
+  color: #718381;
+}
+
+.settings-icon-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #F0F7F5;
+  border: 1px solid #DFEAE6;
+  color: #16866D;
+  display: grid;
+  place-items: center;
+  font-size: 0.98rem;
+  flex-shrink: 0;
+}
+
+.settings-checkbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.settings-checkbox-list label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: #193D3B;
+  cursor: pointer;
+}
+
+.settings-checkbox-list input {
+  accent-color: #16866D;
+}
+
+.settings-readonly-note {
+  color: #718381;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.settings-readonly-box {
+  background: #F0F7F5;
+  border: 1px dashed #c8ded7;
+  border-radius: 10px;
+  padding: 14px 12px;
+  color: #718381;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 960px) {
+  .settings-sections-grid {
+    grid-template-columns: 1fr;
+  }
+}
