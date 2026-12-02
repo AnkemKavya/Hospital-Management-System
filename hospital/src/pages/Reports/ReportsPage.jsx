@@ -32,19 +32,27 @@ function toCsvValue(val) {
 
 function ReportsPage() {
   const {
-    patients,
+    visiblePatients: patients,
     doctors,
-    appointments,
-    admissions,
-    invoices,
+    visibleAppointments: appointments,
+    visibleAdmissions: admissions,
+    visibleInvoices: invoices,
     pharmacy,
-    labRequests,
+    visibleLabRequests: labRequests,
     wardOccupancy,
+    role,
     permissions,
     showToast,
   } = useHospital();
 
+  const allowedCategories = useMemo(() => {
+    if (role === 'Billing') return ['Billing'];
+    if (role === 'Pharmacy') return ['Pharmacy'];
+    return REPORT_CATEGORIES;
+  }, [role]);
+
   const [category, setCategory] = useState('All');
+  const activeCategory = allowedCategories.includes(category) ? category : allowedCategories[0];
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
 
@@ -82,11 +90,14 @@ function ReportsPage() {
     };
   }, [filtered]);
 
+  const showSection = (cat) =>
+    (cat === 'Doctors' ? role === 'Administrator' : allowedCategories.includes(cat)) &&
+    (activeCategory === 'All' || activeCategory === cat);
+
   const handleExportCsv = () => {
     const sections = [];
-    const show = (cat) => category === 'All' || category === cat;
 
-    if (show('Patients')) {
+    if (showSection('Patients')) {
       sections.push(['--- PATIENT REPORTS ---']);
       sections.push(['Patient ID', 'Name', 'Age/Gender', 'Blood', 'Condition', 'Doctor', 'Admitted', 'Status']);
       filtered.patients.forEach((p) =>
@@ -95,34 +106,44 @@ function ReportsPage() {
       sections.push([]);
     }
 
-    if (show('Appointments')) {
+    if (showSection('Appointments')) {
       sections.push(['--- APPOINTMENT REPORTS ---']);
-      sections.push(['Appointment ID', 'Patient', 'Doctor', 'Date', 'Time', 'Type', 'Status']);
+      sections.push(['Appointment ID', 'Patient', 'Department', 'Doctor', 'Date', 'Time', 'Type', 'Status']);
       filtered.appointments.forEach((a) =>
-        sections.push([a.id, a.patient, a.doctor, a.date, a.time, a.type, a.status])
+        sections.push([a.id, a.patient, a.department || 'General Medicine', a.doctor, a.date, a.time, a.type, a.status])
       );
       sections.push([]);
     }
 
-    if (show('Doctors')) {
+    if (showSection('Doctors')) {
       sections.push(['--- DOCTOR REPORTS ---']);
-      sections.push(['Doctor ID', 'Name', 'Specialty', 'Patients', 'Experience', 'Rating', 'Schedule', 'Status']);
+      sections.push(['Doctor ID', 'Name', 'Specialty', 'Department', 'Working Days', 'Working Hours', 'Availability', 'Leave Status']);
       filtered.doctors.forEach((d) =>
-        sections.push([d.id, d.name, d.specialty, d.patients, d.experience, d.rating, d.days, d.status])
+        sections.push([d.id, d.name, d.specialty, d.department || d.specialty, d.days, d.workingHours || '', d.status, d.leaveStatus || 'Active'])
       );
       sections.push([]);
     }
 
-    if (show('Admissions')) {
+    if (showSection('Admissions')) {
       sections.push(['--- ADMISSION REPORTS ---']);
-      sections.push(['Admission ID', 'Patient', 'Condition', 'Ward', 'Bed', 'Doctor', 'Admitted', 'Days', 'Status']);
+      sections.push(['Admission ID', 'Patient', 'Condition', 'Category', 'Room / Bed', 'Doctor', 'Admitted', 'Days', 'Status']);
       filtered.admissions.forEach((a) =>
-        sections.push([a.id, a.patient, a.condition, a.ward, a.bed, a.doctor, a.admitted, a.days, a.status])
+        sections.push([
+          a.id,
+          a.patient,
+          a.condition,
+          a.admissionCategory || a.ward,
+          a.room ? `${a.room} (${a.bed})` : a.bed,
+          a.doctor,
+          a.admitted,
+          a.days,
+          a.status,
+        ])
       );
       sections.push([]);
     }
 
-    if (show('Billing')) {
+    if (showSection('Billing')) {
       sections.push(['--- BILLING & REVENUE REPORTS (INR) ---']);
       sections.push(['Invoice ID', 'Patient', 'Date', 'Service', 'Total (INR)', 'Paid/Ins (INR)', 'Balance (INR)', 'Status']);
       filtered.invoices.forEach((i) =>
@@ -131,7 +152,7 @@ function ReportsPage() {
       sections.push([]);
     }
 
-    if (show('Pharmacy')) {
+    if (showSection('Pharmacy')) {
       sections.push(['--- PHARMACY & INVENTORY REPORTS (INR) ---']);
       sections.push(['Drug ID', 'Name', 'Category', 'Stock', 'Reorder', 'Unit Price (INR)', 'Expiry', 'Status']);
       filtered.pharmacy.forEach((m) =>
@@ -140,7 +161,7 @@ function ReportsPage() {
       sections.push([]);
     }
 
-    if (show('Laboratory')) {
+    if (showSection('Laboratory')) {
       sections.push(['--- LABORATORY REPORTS ---']);
       sections.push(['Lab ID', 'Patient', 'Test', 'Category', 'Ordered By', 'Date', 'Status', 'Result']);
       filtered.labRequests.forEach((l) =>
@@ -153,15 +174,13 @@ function ReportsPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `medix-report-${category.toLowerCase()}.csv`;
+    link.download = `medix-report-${activeCategory.toLowerCase()}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    showToast(`Exported ${category} report CSV.`);
+    showToast(`Exported ${activeCategory} report CSV.`);
   };
-
-  const showSection = (name) => category === 'All' || category === name;
 
   return (
     <div className="reports-page">
@@ -169,11 +188,11 @@ function ReportsPage() {
 
       <div className="reports-filter-bar panel">
         <div className="tabs" role="tablist" aria-label="Filter reports by category">
-          {REPORT_CATEGORIES.map((cat) => (
+          {allowedCategories.map((cat) => (
             <button
               key={cat}
               type="button"
-              className={`tab ${category === cat ? 'active' : ''}`}
+              className={`tab ${activeCategory === cat ? 'active' : ''}`}
               onClick={() => setCategory(cat)}
             >
               {cat}
@@ -226,26 +245,37 @@ function ReportsPage() {
       </div>
 
       <div className="report-kpi-grid">
-        <div className="report-kpi-card">
-          <span>PATIENT RECORDS</span>
-          <strong>{filtered.patients.length}</strong>
-          <small>{filtered.patients.filter((p) => p.status === 'Critical').length} critical</small>
-        </div>
-        <div className="report-kpi-card">
-          <span>APPOINTMENTS</span>
-          <strong>{filtered.appointments.length}</strong>
-          <small>{filtered.appointments.filter((a) => a.status === 'Confirmed').length} confirmed</small>
-        </div>
-        <div className="report-kpi-card">
-          <span>BILLED REVENUE</span>
-          <strong>{formatINR(metrics.totalBilled)}</strong>
-          <small>Collected {formatINR(metrics.totalCollected)}</small>
-        </div>
-        <div className="report-kpi-card">
-          <span>PHARMACY & LAB</span>
-          <strong>{formatINR(metrics.inventoryValue)}</strong>
-          <small>{metrics.lowStockCount} low stock · {metrics.completedLabs} labs done</small>
-        </div>
+        {allowedCategories.includes('Patients') ? (
+          <div className="report-kpi-card">
+            <span>PATIENT RECORDS</span>
+            <strong>{filtered.patients.length}</strong>
+            <small>{filtered.patients.filter((p) => p.status === 'Critical').length} critical</small>
+          </div>
+        ) : null}
+        {allowedCategories.includes('Appointments') ? (
+          <div className="report-kpi-card">
+            <span>APPOINTMENTS</span>
+            <strong>{filtered.appointments.length}</strong>
+            <small>{filtered.appointments.filter((a) => a.status === 'Confirmed').length} confirmed</small>
+          </div>
+        ) : null}
+        {allowedCategories.includes('Billing') ? (
+          <div className="report-kpi-card">
+            <span>BILLED REVENUE</span>
+            <strong>{formatINR(metrics.totalBilled)}</strong>
+            <small>Collected {formatINR(metrics.totalCollected)}</small>
+          </div>
+        ) : null}
+        {allowedCategories.includes('Pharmacy') ? (
+          <div className="report-kpi-card">
+            <span>PHARMACY &amp; STOCK</span>
+            <strong>{formatINR(metrics.inventoryValue)}</strong>
+            <small>
+              {metrics.lowStockCount} low stock
+              {allowedCategories.includes('Laboratory') ? ` · ${metrics.completedLabs} labs done` : ''}
+            </small>
+          </div>
+        ) : null}
       </div>
 
       {showSection('Billing') ? (
@@ -333,6 +363,7 @@ function ReportsPage() {
               <tr>
                 <th>ID</th>
                 <th>Patient</th>
+                <th>Department</th>
                 <th>Doctor</th>
                 <th>Date</th>
                 <th>Time</th>
@@ -345,6 +376,7 @@ function ReportsPage() {
                 <tr key={a.id}>
                   <td>{a.id}</td>
                   <td>{a.patient}</td>
+                  <td>{a.department || 'General Medicine'}</td>
                   <td>{a.doctor}</td>
                   <td>{a.date}</td>
                   <td>{a.time}</td>
@@ -360,7 +392,7 @@ function ReportsPage() {
       {showSection('Doctors') ? (
         <section className="table-card report-section">
           <div className="panel-header with-action">
-            <h3>Doctor Workload & Availability Report</h3>
+            <h3>Doctor Workload &amp; Availability Report</h3>
             <span className="pill active">{doctors.filter((d) => d.status === 'Available').length} Available</span>
           </div>
           <table>
@@ -369,9 +401,9 @@ function ReportsPage() {
                 <th>Doctor ID</th>
                 <th>Doctor</th>
                 <th>Specialty</th>
-                <th>Patients</th>
-                <th>Experience</th>
-                <th>Schedule</th>
+                <th>Department</th>
+                <th>Working Days</th>
+                <th>Working Hours</th>
                 <th>Status</th>
               </tr>
             </thead>
@@ -381,9 +413,9 @@ function ReportsPage() {
                   <td>{d.id}</td>
                   <td>{d.name}</td>
                   <td>{d.specialty}</td>
-                  <td>{d.patients}</td>
-                  <td>{d.experience}</td>
+                  <td>{d.department || d.specialty}</td>
                   <td>{d.days}</td>
+                  <td>{d.workingHours || '—'}</td>
                   <td><span className={`pill ${d.status === 'Available' ? 'active' : d.status === 'On Leave' ? 'warning' : 'critical'}`}>{d.status}</span></td>
                 </tr>
               ))}
@@ -395,7 +427,7 @@ function ReportsPage() {
       {showSection('Admissions') ? (
         <section className="table-card report-section">
           <div className="panel-header with-action">
-            <h3>Admission & Ward Report</h3>
+            <h3>Admission &amp; Ward Report</h3>
             <span className="pill soft">
               {wardOccupancy.reduce((s, w) => s + w.current, 0)} / {wardOccupancy.reduce((s, w) => s + w.total, 0)} Beds Occupied
             </span>
@@ -405,7 +437,8 @@ function ReportsPage() {
               <tr>
                 <th>ID</th>
                 <th>Patient</th>
-                <th>Ward / Bed</th>
+                <th>Category</th>
+                <th>Room / Bed</th>
                 <th>Diagnosis</th>
                 <th>Doctor</th>
                 <th>Days</th>
@@ -417,7 +450,8 @@ function ReportsPage() {
                 <tr key={a.id || a.bed}>
                   <td>{a.id}</td>
                   <td>{a.patient}</td>
-                  <td>{a.ward} ({a.bed})</td>
+                  <td>{a.admissionCategory || a.ward}</td>
+                  <td>{a.room ? `${a.room} · ${a.bed}` : a.bed}</td>
                   <td>{a.condition}</td>
                   <td>{a.doctor}</td>
                   <td>{a.days}</td>

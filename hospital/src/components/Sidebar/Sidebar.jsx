@@ -7,6 +7,7 @@ import {
   FiCreditCard,
   FiBox,
   FiClipboard,
+  FiUserCheck,
   FiFileText,
   FiSettings,
   FiLogOut,
@@ -18,16 +19,22 @@ import { getInitials } from '../../utils/formatters';
 import './Sidebar.css';
 
 function Sidebar() {
-  const { activeNav, navigateTo, logout, permissions, settings, role } = useHospital();
+  const { activeNav, navigateTo, logout, permissions, settings, currentUser, role } = useHospital();
 
   const visibleItems = navItems.filter((item) => permissions.pages.includes(item));
-  const userName = settings.profile.name || 'James Dawson';
-  const userInitials = getInitials(userName);
+  const displayName =
+    role === 'Administrator'
+      ? settings.profile.name || currentUser.name
+      : currentUser.name || settings.profile.name;
+  const userInitials = getInitials(displayName);
+  const logoChar = settings.hospital.logoText;
 
   return (
     <aside className="sidebar">
       <div className="brand-row">
-        <div className="brand-badge"><FiHeart /></div>
+        <div className="brand-badge">
+          {logoChar && logoChar !== '❤' ? <span>{logoChar}</span> : <FiHeart />}
+        </div>
         <div>
           <div className="brand-name">{settings.hospital.name || 'Medix HMS'}</div>
           <div className="brand-version">v2.4.1</div>
@@ -53,8 +60,8 @@ function Sidebar() {
         <div className="user-card">
           <div className="user-avatar">{userInitials}</div>
           <div className="user-meta">
-            <div className="user-name">{userName}</div>
-            <div className="user-role">{role}</div>
+            <div className="user-name">{displayName}</div>
+            <div className="user-role">{currentUser.designation || role}</div>
           </div>
         </div>
 
@@ -77,6 +84,7 @@ function iconFor(item) {
     Billing: <FiCreditCard />,
     Pharmacy: <FiBox />,
     Laboratory: <FiClipboard />,
+    Staff: <FiUserCheck />,
     Reports: <FiFileText />,
     Settings: <FiSettings />,
   };

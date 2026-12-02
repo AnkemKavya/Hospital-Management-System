@@ -6,7 +6,7 @@ import { formatINR } from '../../utils/currency';
 import './Settings.css';
 
 function SettingsPage() {
-  const { settings, permissions, role, updateSettings, showToast } = useHospital();
+  const { settings, permissions, role, currentUser, updateSettings, resetAccountPassword } = useHospital();
 
   const [hospitalForm, setHospitalForm] = useState(settings.hospital);
   const [profileForm, setProfileForm] = useState(settings.profile);
@@ -73,6 +73,11 @@ function SettingsPage() {
         setErrorMsg('New password and confirmation do not match.');
         return;
       }
+      const pwRes = resetAccountPassword(currentUser.email, securityForm.newPassword);
+      if (!pwRes.ok) {
+        setErrorMsg(pwRes.error || 'Could not update password.');
+        return;
+      }
     }
     setErrorMsg('');
     updateSettings('security', {
@@ -86,9 +91,6 @@ function SettingsPage() {
       newPassword: '',
       confirmPassword: '',
     }));
-    if (securityForm.newPassword) {
-      showToast('Security settings and password updated.');
-    }
   };
 
   return (

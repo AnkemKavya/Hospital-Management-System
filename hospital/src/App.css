@@ -1369,3 +1369,135 @@ small {
     padding: 0 !important;
   }
 }
+
+
+/* TopBar hospital branding, Patient Profile tabs, and Doctor Slot Selector */
+.topbar-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.topbar-hospital-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #F0F7F5;
+  border: 1px solid #DFEAE6;
+  color: #16866D;
+  font-size: 0.72rem;
+}
+
+.topbar-hospital-badge strong {
+  color: #193D3B;
+  font-weight: 700;
+}
+
+.hms-profile-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #edf4f1;
+}
+
+.hms-profile-tab {
+  border: 1px solid #DFEAE6;
+  background: #F0F7F5;
+  color: #193D3B;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hms-profile-tab.active {
+  background: #16866D;
+  color: #ffffff;
+  border-color: #16866D;
+}
+
+.slot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.slot-btn {
+  border: 1px solid #DFEAE6;
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  background: #F0F7F5;
+  color: #16866D;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.slot-btn.available:hover {
+  background: #dff5ec;
+  border-color: #35C99A;
+}
+
+.slot-btn.selected {
+  background: #16866D;
+  color: #ffffff;
+  border-color: #16866D;
+}
+
+.slot-btn.booked {
+  background: #fdecec;
+  border-color: #f6cdcd;
+  color: #b83c3c;
+  cursor: not-allowed;
+}
+
+.slot-btn.unavailable {
+  background: #f1f5f4;
+  border-color: #dce4e1;
+  color: #8b9e9a;
+  cursor: not-allowed;
+}
+
+.slot-legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  font-size: 0.71rem;
+  color: #718381;
+}
+
+.slot-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.slot-legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.slot-legend-dot.avail { background: #35C99A; }
+.slot-legend-dot.booked { background: #d9534f; }
+.slot-legend-dot.unavail { background: #b8c6c2; }
+
+.staff-avatar-photo {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid #DFEAE6;
+}

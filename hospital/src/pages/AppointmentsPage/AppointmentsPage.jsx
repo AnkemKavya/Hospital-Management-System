@@ -3,23 +3,28 @@ import { FiEye, FiEdit2, FiXCircle, FiSearch } from 'react-icons/fi';
 import TopBar from '../../components/TopBar/TopBar';
 import Modal from '../../components/Modal/Modal';
 import { useHospital } from '../../context/HospitalContext';
+import { hospitalDepartments } from '../../data/mockData';
 import {
   formatDisplayDate,
-  formatTime12h,
   nextSequentialId,
   toInputDate,
-  toInputTime,
 } from '../../utils/formatters';
 import './AppointmentsPage.css';
 
 function AppointmentsPage() {
   const {
+    visibleAppointments,
     appointments,
+    visiblePatients,
     patients,
     doctors,
+    permissions,
     settings,
+    currentUser,
+    role,
     focusedRecord,
     setFocusedRecord,
+    getDoctorScheduleInfo,
     bookAppointment,
     updateAppointment,
   } = useHospital();
@@ -29,27 +34,43 @@ function AppointmentsPage() {
   const [modalMode, setModalMode] = useState(null); // 'book' | 'edit' | 'view'
   const [selectedAppointment, setSelectedAppointment] = useState(null);
   const [formError, setFormError] = useState('');
+
   const [formData, setFormData] = useState({
     id: '',
     patient: '',
+    department: 'Cardiology',
     doctor: '',
     date: '2026-09-12',
-    time: '09:30',
+    time: '',
     type: 'Consultation',
     reason: '',
     status: 'Confirmed',
   });
 
+  const patientOptions = role === 'Administrator' || role === 'Receptionist' ? patients : visiblePatients;
+
   const openBookModal = () => {
     setFormError('');
     setSelectedAppointment(null);
-    const availableDoc = doctors.find((d) => d.status !== 'On Leave') || doctors[0];
+    const defaultDept = role === 'Doctor'
+      ? (doctors.find((d) => d.name === currentUser.name)?.department || 'Cardiology')
+      : 'Cardiology';
+    const matchingDocs = doctors.filter(
+      (d) =>
+        String(d.department || '').toLowerCase() === defaultDept.toLowerCase() ||
+        String(d.specialty || '').toLowerCase() === defaultDept.toLowerCase()
+    );
+    const defaultDoc = role === 'Doctor'
+      ? currentUser.name
+      : (matchingDocs.find((d) => d.status !== 'On Leave')?.name || matchingDocs[0]?.name || doctors[0]?.name || '');
+
     setFormData({
       id: nextSequentialId(appointments, 'id', 'APT-', 201, 3),
-      patient: patients[0]?.name || '',
-      doctor: availableDoc?.name || '',
+      patient: patientOptions[0]?.name || patients[0]?.name || '',
+      department: defaultDept,
+      doctor: defaultDoc,
       date: '2026-09-12',
-      time: '10:30',
+      time: '',
       type: 'Consultation',
       reason: '',
       status: 'Confirmed',
@@ -59,7 +80,7 @@ function AppointmentsPage() {
 
   useEffect(() => {
     if (!focusedRecord) return;
-    if (focusedRecord.action === 'new') {
+    if (focusedRecord.action === 'new' && permissions.canScheduleAppointments) {
       openBookModal();
       setFocusedRecord(null);
     } else if (focusedRecord.query) {
@@ -73,12 +94,14 @@ function AppointmentsPage() {
   const openEditModal = (apt) => {
     setFormError('');
     setSelectedAppointment(apt);
+    const aptDoc = doctors.find((d) => d.name === apt.doctor);
     setFormData({
       id: apt.id,
       patient: apt.patient,
+      department: apt.department || aptDoc?.department || 'General Medicine',
       doctor: apt.doctor,
       date: toInputDate(apt.date) || '2026-09-12',
-      time: toInputTime(apt.time) || '09:30',
+      time: apt.time || '',
       type: apt.type,
       reason: apt.reason || '',
       status: apt.status,
@@ -86,16 +109,36 @@ function AppointmentsPage() {
     setModalMode('edit');
   };
 
+  const doctorsInDepartment = useMemo(() => {
+    if (!formData.department) return doctors;
+    const filtered = doctors.filter(
+      (d) =>
+        String(d.department || '').toLowerCase() === formData.department.toLowerCase() ||
+        String(d.specialty || '').toLowerCase() === formData.department.toLowerCase()
+    );
+    return filtered;
+  }, [doctors, formData.department]);
+
+  const formattedDate = useMemo(
+    () => formatDisplayDate(formData.date, settings.preferences.dateFormat),
+    [formData.date, settings.preferences.dateFormat]
+  );
+
+  const doctorSlotInfo = useMemo(
+    () => getDoctorScheduleInfo(formData.doctor, formattedDate),
+    [getDoctorScheduleInfo, formData.doctor, formattedDate]
+  );
+
   const summary = useMemo(() => {
-    const activeTotal = appointments.filter((a) => a.status !== 'Cancelled').length;
-    const confirmed = appointments.filter((a) => a.status === 'Confirmed').length;
-    const pending = appointments.filter((a) => a.status === 'Scheduled' || a.status === 'In Progress').length;
+    const activeTotal = visibleAppointments.filter((a) => a.status !== 'Cancelled').length;
+    const confirmed = visibleAppointments.filter((a) => a.status === 'Confirmed').length;
+    const pending = visibleAppointments.filter((a) => a.status === 'Scheduled' || a.status === 'In Progress').length;
     return { activeTotal, confirmed, pending };
-  }, [appointments]);
+  }, [visibleAppointments]);
 
   const filteredAppointments = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return appointments.filter((a) => {
+    return visibleAppointments.filter((a) => {
       const matchesStatus = statusFilter === 'All' || a.status === statusFilter;
       if (!matchesStatus) return false;
       if (!q) return true;
@@ -103,10 +146,27 @@ function AppointmentsPage() {
         a.id.toLowerCase().includes(q) ||
         a.patient.toLowerCase().includes(q) ||
         a.doctor.toLowerCase().includes(q) ||
+        String(a.department || '').toLowerCase().includes(q) ||
         a.type.toLowerCase().includes(q)
       );
     });
-  }, [appointments, search, statusFilter]);
+  }, [visibleAppointments, search, statusFilter]);
+
+  const handleDepartmentChange = (nextDept) => {
+    const matching = doctors.filter(
+      (d) =>
+        String(d.department || '').toLowerCase() === nextDept.toLowerCase() ||
+        String(d.specialty || '').toLowerCase() === nextDept.toLowerCase()
+    );
+    const nextDoc = matching.find((d) => d.status !== 'On Leave')?.name || matching[0]?.name || '';
+    setFormData((prev) => ({
+      ...prev,
+      department: nextDept,
+      doctor: nextDoc,
+      time: '',
+    }));
+    setFormError('');
+  };
 
   const handleSave = (e) => {
     e.preventDefault();
@@ -114,19 +174,28 @@ function AppointmentsPage() {
       setFormError('Please select a patient.');
       return;
     }
-    if (!formData.doctor) {
-      setFormError('Please select a doctor.');
+    if (!formData.department) {
+      setFormError('Please select a department.');
       return;
     }
-    if (!formData.date || !formData.time) {
-      setFormError('Date and time are required.');
+    if (!formData.doctor) {
+      setFormError('Please select a doctor in the chosen department.');
+      return;
+    }
+    if (!formData.date) {
+      setFormError('Appointment Date is required.');
+      return;
+    }
+    const chosenTime = formData.time || doctorSlotInfo.availableSlots[0] || '';
+    if (!chosenTime) {
+      setFormError('Please select an available time slot.');
       return;
     }
 
     const payload = {
       ...formData,
-      date: formatDisplayDate(formData.date, settings.preferences.dateFormat),
-      time: formatTime12h(formData.time),
+      date: formattedDate,
+      time: chosenTime,
       reason: formData.reason.trim() || `${formData.type} visit`,
     };
 
@@ -146,7 +215,7 @@ function AppointmentsPage() {
 
   return (
     <>
-      <TopBar title="Appointments" subtitle="Today — Sep 11, 2026" />
+      <TopBar title="Appointments" subtitle={role === 'Doctor' ? `Schedule for ${currentUser.name}` : 'Today — Sep 11, 2026'} />
 
       <div className="summary-row">
         <div className="summary-box blue"><span>Scheduled Visits</span><strong>{summary.activeTotal}</strong></div>
@@ -160,7 +229,7 @@ function AppointmentsPage() {
           <input
             type="text"
             aria-label="Search appointments"
-            placeholder="Search by appointment ID, patient or doctor..."
+            placeholder="Search by ID, patient, doctor or department..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -182,15 +251,18 @@ function AppointmentsPage() {
       <div className="table-card appointments-panel">
         <div className="panel-header with-action">
           <h3>Upcoming Appointments</h3>
-          <button type="button" className="primary-btn small-btn" onClick={openBookModal}>
-            + Book
-          </button>
+          {permissions.canScheduleAppointments ? (
+            <button type="button" className="primary-btn small-btn" onClick={openBookModal}>
+              + Book
+            </button>
+          ) : null}
         </div>
         <table>
           <thead>
             <tr>
               <th>ID</th>
               <th>Patient</th>
+              <th>Department</th>
               <th>Doctor</th>
               <th>Date</th>
               <th>Time</th>
@@ -205,6 +277,7 @@ function AppointmentsPage() {
                 <tr key={a.id}>
                   <td>{a.id}</td>
                   <td>{a.patient}</td>
+                  <td>{a.department || 'General Medicine'}</td>
                   <td>{a.doctor}</td>
                   <td>{a.date}</td>
                   <td>{a.time}</td>
@@ -237,16 +310,18 @@ function AppointmentsPage() {
                     >
                       <FiEye />
                     </button>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      title="Edit appointment"
-                      aria-label={`Edit ${a.id}`}
-                      onClick={() => openEditModal(a)}
-                    >
-                      <FiEdit2 />
-                    </button>
-                    {a.status !== 'Cancelled' ? (
+                    {permissions.canScheduleAppointments ? (
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        title="Edit appointment"
+                        aria-label={`Edit ${a.id}`}
+                        onClick={() => openEditModal(a)}
+                      >
+                        <FiEdit2 />
+                      </button>
+                    ) : null}
+                    {permissions.canScheduleAppointments && a.status !== 'Cancelled' ? (
                       <button
                         type="button"
                         className="icon-btn"
@@ -262,7 +337,7 @@ function AppointmentsPage() {
               ))
             ) : (
               <tr>
-                <td colSpan="8" className="empty-table-cell">
+                <td colSpan="9" className="empty-table-cell">
                   No appointments match your filter.
                 </td>
               </tr>
@@ -275,8 +350,8 @@ function AppointmentsPage() {
         isOpen={modalMode === 'book' || modalMode === 'edit'}
         onClose={() => setModalMode(null)}
         title={modalMode === 'edit' ? `Edit Appointment — ${selectedAppointment?.id}` : 'Book Appointment'}
-        subtitle="Schedule a consultation with real-time doctor availability checks"
-        size="md"
+        subtitle="Select Department, Doctor, and an available appointment slot"
+        size="lg"
       >
         <form onSubmit={handleSave}>
           <div className="hms-form-grid">
@@ -297,8 +372,20 @@ function AppointmentsPage() {
                 value={formData.patient}
                 onChange={(e) => setFormData((prev) => ({ ...prev, patient: e.target.value }))}
               >
-                {patients.map((p) => (
+                {patientOptions.map((p) => (
                   <option key={p.id} value={p.name}>{p.name} ({p.id})</option>
+                ))}
+              </select>
+            </div>
+            <div className="hms-form-field">
+              <label htmlFor="apt-department">Department *</label>
+              <select
+                id="apt-department"
+                value={formData.department}
+                onChange={(e) => handleDepartmentChange(e.target.value)}
+              >
+                {hospitalDepartments.map((dept) => (
+                  <option key={dept} value={dept}>{dept}</option>
                 ))}
               </select>
             </div>
@@ -307,14 +394,30 @@ function AppointmentsPage() {
               <select
                 id="apt-doctor"
                 value={formData.doctor}
-                onChange={(e) => setFormData((prev) => ({ ...prev, doctor: e.target.value }))}
+                onChange={(e) => {
+                  setFormData((prev) => ({ ...prev, doctor: e.target.value, time: '' }));
+                  setFormError('');
+                }}
               >
-                {doctors.map((d) => (
-                  <option key={d.id || d.name} value={d.name}>
-                    {d.name} — {d.specialty} ({d.status})
-                  </option>
-                ))}
+                {doctorsInDepartment.length > 0 ? (
+                  doctorsInDepartment.map((d) => (
+                    <option key={d.id || d.name} value={d.name}>
+                      {d.name} — {d.specialty} ({d.status})
+                    </option>
+                  ))
+                ) : (
+                  <option value="">No doctors available in {formData.department}</option>
+                )}
               </select>
+            </div>
+            <div className="hms-form-field">
+              <label htmlFor="apt-date">Appointment Date *</label>
+              <input
+                id="apt-date"
+                type="date"
+                value={formData.date}
+                onChange={(e) => setFormData((prev) => ({ ...prev, date: e.target.value, time: '' }))}
+              />
             </div>
             <div className="hms-form-field">
               <label htmlFor="apt-type">Appointment Type</label>
@@ -330,24 +433,6 @@ function AppointmentsPage() {
               </select>
             </div>
             <div className="hms-form-field">
-              <label htmlFor="apt-date">Appointment Date *</label>
-              <input
-                id="apt-date"
-                type="date"
-                value={formData.date}
-                onChange={(e) => setFormData((prev) => ({ ...prev, date: e.target.value }))}
-              />
-            </div>
-            <div className="hms-form-field">
-              <label htmlFor="apt-time">Appointment Time *</label>
-              <input
-                id="apt-time"
-                type="time"
-                value={formData.time}
-                onChange={(e) => setFormData((prev) => ({ ...prev, time: e.target.value }))}
-              />
-            </div>
-            <div className="hms-form-field">
               <label htmlFor="apt-status">Appointment Status</label>
               <select
                 id="apt-status"
@@ -360,16 +445,66 @@ function AppointmentsPage() {
                 <option value="Cancelled">Cancelled</option>
               </select>
             </div>
-            <div className="hms-form-field full-width">
-              <label htmlFor="apt-reason">Reason for Visit</label>
-              <textarea
-                id="apt-reason"
-                rows="2"
-                placeholder="Symptoms, review purpose, or follow-up notes..."
-                value={formData.reason}
-                onChange={(e) => setFormData((prev) => ({ ...prev, reason: e.target.value }))}
+            <div className="hms-form-field">
+              <label htmlFor="apt-time-display">Selected Time Slot</label>
+              <input
+                id="apt-time-display"
+                type="text"
+                readOnly
+                placeholder="Pick a slot below"
+                value={formData.time || doctorSlotInfo.availableSlots[0] || ''}
               />
             </div>
+          </div>
+
+          {formData.doctor && doctorSlotInfo.doctor ? (
+            <div className="hms-form-field" style={{ marginTop: '10px' }}>
+              <label>
+                {doctorSlotInfo.doctor.name} Availability ({doctorSlotInfo.doctor.days} · {doctorSlotInfo.doctor.workingHours})
+              </label>
+              <div className="slot-grid">
+                {doctorSlotInfo.slotDetails.map((slot) => {
+                  const isCurrentEditSlot = modalMode === 'edit' && selectedAppointment?.time === slot.time && selectedAppointment?.date === formattedDate;
+                  const isAvailable = slot.status === 'Available' || isCurrentEditSlot;
+                  const activeTime = formData.time || doctorSlotInfo.availableSlots[0];
+                  const isSelected = activeTime === slot.time && isAvailable;
+                  return (
+                    <button
+                      key={slot.time}
+                      type="button"
+                      disabled={!isAvailable}
+                      className={`slot-btn ${
+                        isSelected
+                          ? 'selected'
+                          : slot.status === 'Booked' && !isCurrentEditSlot
+                            ? 'booked'
+                            : isAvailable
+                              ? 'available'
+                              : 'unavailable'
+                      }`}
+                      onClick={() => {
+                        setFormData((prev) => ({ ...prev, time: slot.time }));
+                        setFormError('');
+                      }}
+                    >
+                      {slot.time}
+                      {slot.status === 'Booked' && !isCurrentEditSlot ? ' (Booked)' : ''}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          <div className="hms-form-field full-width" style={{ marginTop: '10px' }}>
+            <label htmlFor="apt-reason">Reason for Visit</label>
+            <textarea
+              id="apt-reason"
+              rows="2"
+              placeholder="Symptoms, review purpose, or follow-up notes..."
+              value={formData.reason}
+              onChange={(e) => setFormData((prev) => ({ ...prev, reason: e.target.value }))}
+            />
           </div>
 
           {formError ? <div className="hms-form-error">{formError}</div> : null}
@@ -389,24 +524,26 @@ function AppointmentsPage() {
         isOpen={modalMode === 'view' && Boolean(selectedAppointment)}
         onClose={() => setModalMode(null)}
         title={`Appointment ${selectedAppointment?.id}`}
-        subtitle={`${selectedAppointment?.patient} with ${selectedAppointment?.doctor}`}
+        subtitle={`${selectedAppointment?.patient} · ${selectedAppointment?.department || 'General Medicine'}`}
         size="sm"
       >
         {selectedAppointment ? (
           <>
             <div className="hms-detail-grid">
               <div className="hms-detail-item"><span>Patient</span><strong>{selectedAppointment.patient}</strong></div>
+              <div className="hms-detail-item"><span>Department</span><strong>{selectedAppointment.department || 'General Medicine'}</strong></div>
               <div className="hms-detail-item"><span>Doctor</span><strong>{selectedAppointment.doctor}</strong></div>
               <div className="hms-detail-item"><span>Date</span><strong>{selectedAppointment.date}</strong></div>
               <div className="hms-detail-item"><span>Time</span><strong>{selectedAppointment.time}</strong></div>
-              <div className="hms-detail-item"><span>Type</span><strong>{selectedAppointment.type}</strong></div>
-              <div className="hms-detail-item"><span>Status</span><strong>{selectedAppointment.status}</strong></div>
+              <div className="hms-detail-item"><span>Type / Status</span><strong>{selectedAppointment.type} · {selectedAppointment.status}</strong></div>
               <div className="hms-detail-item full-width"><span>Reason for Visit</span><strong>{selectedAppointment.reason || '—'}</strong></div>
             </div>
             <div className="hms-form-actions">
-              <button type="button" className="secondary-btn" onClick={() => openEditModal(selectedAppointment)}>
-                Edit
-              </button>
+              {permissions.canScheduleAppointments ? (
+                <button type="button" className="secondary-btn" onClick={() => openEditModal(selectedAppointment)}>
+                  Edit
+                </button>
+              ) : null}
               <button type="button" className="primary-sm" onClick={() => setModalMode(null)}>
                 Close
               </button>

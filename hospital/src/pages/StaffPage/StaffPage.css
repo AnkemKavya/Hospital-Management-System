@@ -1,0 +1,105 @@
+/* Staff management directory compact table and filter styles */
+.staff-table-card table {
+  min-width: 1120px;
+}
+
+.staff-filter-select {
+  min-height: var(--control-height);
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  background: var(--panel-bg);
+  color: var(--text);
+  font-size: var(--font-sm);
+  padding: 0 10px;
+  outline: none;
+  cursor: pointer;
+}
+
+.staff-filter-select:focus {
+  border-color: var(--accent);
+}
+
+.staff-photo-cell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.staff-profile-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #F0F7F5;
+  border: 1px solid #DFEAE6;
+  margin-bottom: 12px;
+}
+
+.staff-avatar-lg {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #35C99A;
+  flex-shrink: 0;
+}
+
+.staff-initials-lg {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #16866D, #35C99A);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.95rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.staff-photo-upload-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.staff-account-box {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #F0F7F5;
+  border: 1px solid #DFEAE6;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.staff-account-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.staff-reset-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.staff-reset-row input {
+  flex: 1;
+  min-width: 180px;
+  height: 32px;
+  border: 1px solid #DFEAE6;
+  border-radius: 8px;
+  padding: 0 10px;
+  background: #ffffff;
+  color: #193D3B;
+  font-size: 0.78rem;
+}

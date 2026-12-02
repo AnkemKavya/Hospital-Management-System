@@ -1,1 +1,26 @@
-/* Doctors page styles are shared with the dashboard theme in App.css. */
+/* Doctors page styles matched to the compact table format. */
+.doctors-table-card table {
+  min-width: 1080px;
+}
+
+.doc-date-picker-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #718381;
+  background: #ffffff;
+  border: 1px solid #DFEAE6;
+  border-radius: 10px;
+  padding: 4px 10px;
+  height: 36px;
+}
+
+.doc-date-picker-label input {
+  border: 0;
+  background: transparent;
+  color: #193D3B;
+  font-size: 0.78rem;
+  outline: none;
+}

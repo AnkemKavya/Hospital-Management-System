@@ -3,15 +3,59 @@ import { useHospital } from '../../context/HospitalContext';
 import './LoginPage.css';
 
 function LoginPage() {
-  const { login, settings } = useHospital();
-  const [selectedRole, setSelectedRole] = useState('Administrator');
-  const [email, setEmail] = useState(settings.profile.email || 'admin@medixhospital.com');
+  const {
+    authenticate,
+    resetAccountPassword,
+    availableLoginAccounts,
+    settings,
+  } = useHospital();
+
+  const [selectedAccountId, setSelectedAccountId] = useState('ACC-ADMIN');
+  const [email, setEmail] = useState('admin@medixhospital.com');
   const [password, setPassword] = useState('••••••••');
-  const [resetHint, setResetHint] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [resetMode, setResetMode] = useState(false);
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetFeedback, setResetFeedback] = useState('');
+
+  const adminAccounts = availableLoginAccounts.filter((a) => a.role === 'Administrator');
+  const doctorAccounts = availableLoginAccounts.filter((a) => a.role === 'Doctor');
+  const staffAccounts = availableLoginAccounts.filter((a) => a.role !== 'Administrator' && a.role !== 'Doctor');
+
+  const handleAccountSelect = (accountId) => {
+    setSelectedAccountId(accountId);
+    setErrorMsg('');
+    const found = availableLoginAccounts.find((a) => a.id === accountId);
+    if (found) {
+      setEmail(found.email);
+      setPassword(found.id === 'ACC-ADMIN' ? '••••••••' : 'Medix@2026');
+    }
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    login(selectedRole);
+    setErrorMsg('');
+    const res = authenticate({ email, password });
+    if (!res.ok) {
+      setErrorMsg(res.error);
+    }
+  };
+
+  const handleResetSubmit = (e) => {
+    e.preventDefault();
+    setResetFeedback('');
+    const res = resetAccountPassword(resetEmail, resetPassword);
+    if (!res.ok) {
+      setErrorMsg(res.error);
+      return;
+    }
+    setErrorMsg('');
+    setResetFeedback(`Password updated for ${resetEmail}. You can now sign in.`);
+    setResetMode(false);
+    setEmail(resetEmail);
+    setPassword(resetPassword);
+    setResetPassword('');
   };
 
   return (
@@ -53,77 +97,130 @@ function LoginPage() {
           </div>
         </div>
 
-        <div className="login-footer">© 2026 Medix Hospital Management System. All rights reserved.</div>
+        <div className="login-footer">© 2026 {settings.hospital.name || 'Medix HMS'}. All rights reserved.</div>
       </div>
 
-      <form className="login-panel" onSubmit={handleSubmit}>
-        <h2>Welcome back</h2>
-        <p>Sign in to your {selectedRole.toLowerCase()} account</p>
+      {!resetMode ? (
+        <form className="login-panel" onSubmit={handleSubmit}>
+          <h2>Welcome back</h2>
+          <p>Sign in with your individual doctor, staff, or administrator credentials</p>
 
-        <label className="field-label" htmlFor="login-role">APPLICATION ROLE</label>
-        <div className="input-shell">
-          <select
-            id="login-role"
-            className="login-role-select"
-            value={selectedRole}
-            onChange={(e) => {
-              const nextRole = e.target.value;
-              setSelectedRole(nextRole);
-              if (nextRole === 'Manager') setEmail('manager@medixhospital.in');
-              else if (nextRole === 'Employee') setEmail('staff@medixhospital.in');
-              else setEmail(settings.profile.email || 'admin@medixhospital.com');
-            }}
-          >
-            <option value="Administrator">Admin Application (Administrator)</option>
-            <option value="Manager">Manager Application (Hospital Manager)</option>
-            <option value="Employee">Employee Application (Medical Staff)</option>
-          </select>
-        </div>
+          <label className="field-label" htmlFor="login-account">USER ACCOUNT</label>
+          <div className="input-shell">
+            <select
+              id="login-account"
+              className="login-role-select"
+              value={selectedAccountId}
+              onChange={(e) => handleAccountSelect(e.target.value)}
+            >
+              <optgroup label="Administrator">
+                {adminAccounts.map((acc) => (
+                  <option key={acc.id} value={acc.id}>
+                    {acc.name} — {acc.role}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Doctors">
+                {doctorAccounts.map((acc) => (
+                  <option key={acc.id} value={acc.id}>
+                    {acc.name} — {acc.designation}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Hospital Staff">
+                {staffAccounts.map((acc) => (
+                  <option key={acc.id} value={acc.id}>
+                    {acc.name} — {acc.designation} ({acc.role})
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+          </div>
 
-        <label className="field-label" htmlFor="login-email">EMAIL ADDRESS</label>
-        <div className="input-shell">
-          <input
-            id="login-email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-        </div>
+          <label className="field-label" htmlFor="login-email">EMAIL ADDRESS</label>
+          <div className="input-shell">
+            <input
+              id="login-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </div>
 
-        <div className="field-row">
-          <label className="field-label" htmlFor="login-password">PASSWORD</label>
-          <button
-            type="button"
-            className="link-button"
-            onClick={() =>
-              setResetHint(`Password recovery instructions sent to ${email}.`)
-            }
-          >
-            Forgot password?
-          </button>
-        </div>
-        <div className="input-shell">
-          <input
-            id="login-password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        </div>
+          <div className="field-row">
+            <label className="field-label" htmlFor="login-password">PASSWORD</label>
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => {
+                setErrorMsg('');
+                setResetEmail(email);
+                setResetMode(true);
+              }}
+            >
+              Forgot password?
+            </button>
+          </div>
+          <div className="input-shell">
+            <input
+              id="login-password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </div>
 
-        {resetHint ? <div className="login-reset-hint">{resetHint}</div> : null}
+          {errorMsg ? <div className="hms-form-error" style={{ marginBottom: '12px' }}>{errorMsg}</div> : null}
+          {resetFeedback ? <div className="login-reset-hint">{resetFeedback}</div> : null}
 
-        <label className="remember-row">
-          <input type="checkbox" defaultChecked />
-          <span>Remember me</span>
-        </label>
+          <label className="remember-row">
+            <input type="checkbox" defaultChecked />
+            <span>Remember me</span>
+          </label>
 
-        <button type="submit" className="login-btn">Sign In</button>
+          <button type="submit" className="login-btn">Sign In</button>
 
-        <div className="security-note">Protected by end-to-end encryption · HIPAA compliant</div>
-      </form>
+          <div className="security-note">Protected by role-based access control · HIPAA compliant</div>
+        </form>
+      ) : (
+        <form className="login-panel" onSubmit={handleResetSubmit}>
+          <h2>Reset Password</h2>
+          <p>Enter your registered hospital email and choose a new password</p>
+
+          <label className="field-label" htmlFor="reset-email">REGISTERED EMAIL</label>
+          <div className="input-shell">
+            <input
+              id="reset-email"
+              type="email"
+              value={resetEmail}
+              onChange={(e) => setResetEmail(e.target.value)}
+              required
+            />
+          </div>
+
+          <label className="field-label" htmlFor="reset-pass">NEW PASSWORD (MIN 8 CHARS)</label>
+          <div className="input-shell">
+            <input
+              id="reset-pass"
+              type="password"
+              value={resetPassword}
+              onChange={(e) => setResetPassword(e.target.value)}
+              required
+            />
+          </div>
+
+          {errorMsg ? <div className="hms-form-error" style={{ marginBottom: '12px' }}>{errorMsg}</div> : null}
+
+          <button type="submit" className="login-btn">Update Password</button>
+          <div style={{ marginTop: '12px', textAlign: 'center' }}>
+            <button type="button" className="link-button" onClick={() => { setResetMode(false); setErrorMsg(''); }}>
+              Back to Sign In
+            </button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }

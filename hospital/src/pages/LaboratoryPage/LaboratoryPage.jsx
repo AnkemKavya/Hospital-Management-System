@@ -4,6 +4,7 @@ import TopBar from '../../components/TopBar/TopBar';
 import MetricBox from '../../components/MetricBox/MetricBox';
 import Modal from '../../components/Modal/Modal';
 import { useHospital } from '../../context/HospitalContext';
+import { labStatusWorkflow } from '../../data/mockData';
 import { formatDisplayDate, nextSequentialId, toInputDate } from '../../utils/formatters';
 import './LaboratoryPage.css';
 
@@ -11,9 +12,11 @@ const TEST_CATEGORIES = ['Biochemistry', 'Hematology', 'Radiology', 'Cardiology'
 
 function LaboratoryPage() {
   const {
+    visibleLabRequests,
     labRequests,
     patients,
     doctors,
+    permissions,
     settings,
     focusedRecord,
     setFocusedRecord,
@@ -38,6 +41,7 @@ function LaboratoryPage() {
     priority: 'Routine',
     status: 'Pending',
     result: '-',
+    reportFile: '',
     notes: '',
   });
 
@@ -55,6 +59,7 @@ function LaboratoryPage() {
       priority: 'Routine',
       status: 'Pending',
       result: '-',
+      reportFile: '',
       notes: '',
     });
     setModalMode('new');
@@ -87,22 +92,23 @@ function LaboratoryPage() {
       priority: row.priority || 'Routine',
       status: row.status,
       result: row.result || '-',
+      reportFile: row.reportFile || '',
       notes: row.notes || '',
     });
     setModalMode('edit');
   };
 
   const labCounts = useMemo(() => {
-    const total = labRequests.length;
-    const completed = labRequests.filter((r) => r.status === 'Completed').length;
-    const processing = labRequests.filter((r) => r.status === 'Processing').length;
-    const pending = labRequests.filter((r) => r.status === 'Pending' || r.status === 'Scheduled').length;
-    return { total, completed, processing, pending };
-  }, [labRequests]);
+    const pending = visibleLabRequests.filter((r) => r.status === 'Pending').length;
+    const collected = visibleLabRequests.filter((r) => r.status === 'Sample Collected').length;
+    const processing = visibleLabRequests.filter((r) => r.status === 'Processing').length;
+    const completed = visibleLabRequests.filter((r) => r.status === 'Completed').length;
+    return { pending, collected, processing, completed };
+  }, [visibleLabRequests]);
 
   const filteredRequests = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return labRequests.filter((row) => {
+    return visibleLabRequests.filter((row) => {
       const matchesStatus = statusFilter === 'All' || row.status === statusFilter;
       if (!matchesStatus) return false;
       if (!q) return true;
@@ -113,7 +119,7 @@ function LaboratoryPage() {
         row.orderedBy.toLowerCase().includes(q)
       );
     });
-  }, [labRequests, search, statusFilter]);
+  }, [visibleLabRequests, search, statusFilter]);
 
   const handleSave = (e) => {
     e.preventDefault();
@@ -125,6 +131,10 @@ function LaboratoryPage() {
       setFormError('Test Name is required.');
       return;
     }
+    if (formData.status === 'Completed' && (!formData.result.trim() || formData.result.trim() === '-')) {
+      setFormError('Please enter the test result before marking Completed.');
+      return;
+    }
 
     const payload = {
       ...formData,
@@ -132,6 +142,9 @@ function LaboratoryPage() {
       date: formatDisplayDate(formData.date, settings.preferences.dateFormat),
       sampleDate: formatDisplayDate(formData.sampleDate, settings.preferences.dateFormat),
       result: formData.result.trim() || '-',
+      reportFile:
+        formData.reportFile.trim() ||
+        (formData.status === 'Completed' ? `${formData.id.toLowerCase()}-report.pdf` : ''),
       notes: formData.notes.trim(),
     };
 
@@ -143,15 +156,22 @@ function LaboratoryPage() {
     setModalMode(null);
   };
 
+  const pillClassForStatus = (status) => {
+    if (status === 'Completed') return 'active';
+    if (status === 'Processing') return 'soft';
+    if (status === 'Sample Collected') return 'warning';
+    return 'critical';
+  };
+
   return (
     <>
-      <TopBar title="Laboratory" subtitle="Diagnostic tests and results" />
+      <TopBar title="Laboratory" subtitle="Diagnostic test workflow: Pending → Sample Collected → Processing → Completed" />
 
       <div className="stats-grid cards-four">
-        <MetricBox label="TOTAL REQUESTS" value={String(labCounts.total)} />
-        <MetricBox label="COMPLETED" value={String(labCounts.completed)} />
-        <MetricBox label="PROCESSING" value={String(labCounts.processing)} />
-        <MetricBox label="PENDING / SCHEDULED" value={String(labCounts.pending)} />
+        <MetricBox label="PENDING" value={String(labCounts.pending)} note="awaiting sample" />
+        <MetricBox label="SAMPLE COLLECTED" value={String(labCounts.collected)} note="ready for lab" />
+        <MetricBox label="PROCESSING" value={String(labCounts.processing)} note="testing in progress" />
+        <MetricBox label="COMPLETED" value={String(labCounts.completed)} note="reports ready" />
       </div>
 
       <div className="toolbar">
@@ -166,7 +186,7 @@ function LaboratoryPage() {
           />
         </div>
         <div className="tabs" role="tablist" aria-label="Filter laboratory tests">
-          {['All', 'Completed', 'Processing', 'Pending', 'Scheduled'].map((tab) => (
+          {['All', ...labStatusWorkflow].map((tab) => (
             <button
               key={tab}
               type="button"
@@ -195,7 +215,7 @@ function LaboratoryPage() {
               <th>Ordered By</th>
               <th>Date</th>
               <th>Status</th>
-              <th>Result</th>
+              <th>Result / Report</th>
               <th>Actions</th>
             </tr>
           </thead>
@@ -214,21 +234,33 @@ function LaboratoryPage() {
                   <td>{row.orderedBy}</td>
                   <td>{row.date}</td>
                   <td>
-                    <span
-                      className={`pill ${
-                        row.status === 'Completed'
-                          ? 'active'
-                          : row.status === 'Processing'
-                            ? 'soft'
-                            : row.status === 'Pending'
-                              ? 'critical'
-                              : 'info'
-                      }`}
-                    >
-                      {row.status}
-                    </span>
+                    {permissions.canUpdateLabStatus ? (
+                      <select
+                        aria-label={`Status for ${row.id}`}
+                        value={row.status}
+                        onChange={(e) => {
+                          const nextStatus = e.target.value;
+                          if (nextStatus === 'Completed' && (!row.result || row.result === '-')) {
+                            openEditModal({ ...row, status: 'Completed' });
+                          } else {
+                            updateLabRequest(row.id, { status: nextStatus });
+                          }
+                        }}
+                      >
+                        {labStatusWorkflow.map((st) => (
+                          <option key={st} value={st}>{st}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className={`pill ${pillClassForStatus(row.status)}`}>{row.status}</span>
+                    )}
                   </td>
-                  <td>{row.result}</td>
+                  <td>
+                    <div className="patient-name-wrap">
+                      <strong>{row.result}</strong>
+                      {row.reportFile ? <small>{row.reportFile}</small> : null}
+                    </div>
+                  </td>
                   <td className="actions-cell">
                     <button
                       type="button"
@@ -242,15 +274,17 @@ function LaboratoryPage() {
                     >
                       <FiEye />
                     </button>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      title="Edit / Update status"
-                      aria-label={`Edit ${row.id}`}
-                      onClick={() => openEditModal(row)}
-                    >
-                      <FiEdit2 />
-                    </button>
+                    {permissions.canUpdateLabStatus ? (
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        title="Update status & upload report"
+                        aria-label={`Edit ${row.id}`}
+                        onClick={() => openEditModal(row)}
+                      >
+                        <FiEdit2 />
+                      </button>
+                    ) : null}
                   </td>
                 </tr>
               ))
@@ -269,7 +303,7 @@ function LaboratoryPage() {
         isOpen={modalMode === 'new' || modalMode === 'edit'}
         onClose={() => setModalMode(null)}
         title={modalMode === 'edit' ? `Update Lab Request — ${selectedLab?.id}` : 'New Laboratory Request'}
-        subtitle="Assign diagnostic test, sample collection date, priority, and status"
+        subtitle="Manage test workflow status, results, and report attachments"
         size="lg"
       >
         <form onSubmit={handleSave}>
@@ -367,20 +401,42 @@ function LaboratoryPage() {
                 value={formData.status}
                 onChange={(e) => setFormData((prev) => ({ ...prev, status: e.target.value }))}
               >
-                <option value="Pending">Pending</option>
-                <option value="Processing">Processing</option>
-                <option value="Completed">Completed</option>
-                <option value="Scheduled">Scheduled</option>
+                {labStatusWorkflow.map((st) => (
+                  <option key={st} value={st}>{st}</option>
+                ))}
               </select>
             </div>
             <div className="hms-form-field">
-              <label htmlFor="lab-result">Result</label>
+              <label htmlFor="lab-result">Test Result</label>
               <input
                 id="lab-result"
                 type="text"
-                placeholder="e.g. Normal, 7.2%, Pending"
+                placeholder="e.g. Normal range, 7.2%"
                 value={formData.result}
                 onChange={(e) => setFormData((prev) => ({ ...prev, result: e.target.value }))}
+              />
+            </div>
+            <div className="hms-form-field">
+              <label htmlFor="lab-report-upload">Upload Test Report (PDF/Image)</label>
+              <input
+                id="lab-report-upload"
+                type="file"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    setFormData((prev) => ({ ...prev, reportFile: file.name }));
+                  }
+                }}
+              />
+            </div>
+            <div className="hms-form-field">
+              <label htmlFor="lab-report-name">Report File Name</label>
+              <input
+                id="lab-report-name"
+                type="text"
+                placeholder="e.g. cbc-report.pdf"
+                value={formData.reportFile}
+                onChange={(e) => setFormData((prev) => ({ ...prev, reportFile: e.target.value }))}
               />
             </div>
             <div className="hms-form-field full-width">
@@ -388,7 +444,6 @@ function LaboratoryPage() {
               <textarea
                 id="lab-notes"
                 rows="2"
-                placeholder="Fasting requirement, special handling, etc."
                 value={formData.notes}
                 onChange={(e) => setFormData((prev) => ({ ...prev, notes: e.target.value }))}
               />
@@ -402,7 +457,7 @@ function LaboratoryPage() {
               Cancel
             </button>
             <button type="submit" className="primary-btn">
-              {modalMode === 'edit' ? 'Update Request' : 'Submit Request'}
+              {modalMode === 'edit' ? 'Save Lab Update' : 'Submit Request'}
             </button>
           </div>
         </form>
@@ -426,12 +481,15 @@ function LaboratoryPage() {
               <div className="hms-detail-item"><span>Sample Date</span><strong>{selectedLab.sampleDate || selectedLab.date}</strong></div>
               <div className="hms-detail-item"><span>Status</span><strong>{selectedLab.status}</strong></div>
               <div className="hms-detail-item"><span>Result</span><strong>{selectedLab.result}</strong></div>
+              <div className="hms-detail-item full-width"><span>Report Document</span><strong>{selectedLab.reportFile || 'Not attached'}</strong></div>
               <div className="hms-detail-item full-width"><span>Notes</span><strong>{selectedLab.notes || '—'}</strong></div>
             </div>
             <div className="hms-form-actions">
-              <button type="button" className="secondary-btn" onClick={() => openEditModal(selectedLab)}>
-                Edit / Update Status
-              </button>
+              {permissions.canUpdateLabStatus ? (
+                <button type="button" className="secondary-btn" onClick={() => openEditModal(selectedLab)}>
+                  Update Status / Report
+                </button>
+              ) : null}
               <button type="button" className="primary-sm" onClick={() => setModalMode(null)}>
                 Close
               </button>

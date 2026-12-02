@@ -6,14 +6,16 @@ import './TopBar.css';
 
 function TopBar({ title, subtitle }) {
   const {
-    patients,
+    visiblePatients,
     doctors,
-    appointments,
-    admissions,
-    invoices,
+    visibleAppointments,
+    visibleAdmissions,
+    visibleInvoices,
     pharmacy,
-    labRequests,
+    visibleLabRequests,
+    visibleStaff,
     permissions,
+    settings,
     navigateTo,
     notifications,
     markNotificationRead,
@@ -54,19 +56,19 @@ function TopBar({ title, subtitle }) {
     const allowed = new Set(permissions.pages);
 
     if (allowed.has('Patients')) {
-      patients.forEach((p) => {
+      visiblePatients.forEach((p) => {
         if (
           p.name.toLowerCase().includes(q) ||
           p.id.toLowerCase().includes(q) ||
-          p.condition.toLowerCase().includes(q) ||
-          p.doctor.toLowerCase().includes(q) ||
+          String(p.condition || '').toLowerCase().includes(q) ||
+          String(p.doctor || '').toLowerCase().includes(q) ||
           String(p.phone || '').toLowerCase().includes(q)
         ) {
           results.push({
             key: `pat-${p.id}`,
             category: 'Patient',
             title: p.name,
-            meta: `${p.id} · ${p.condition} · ${p.status}`,
+            meta: `${p.id} · ${p.condition || 'Patient'} · ${p.status}`,
             page: 'Patients',
             query: p.id,
           });
@@ -79,6 +81,7 @@ function TopBar({ title, subtitle }) {
         if (
           d.name.toLowerCase().includes(q) ||
           d.specialty.toLowerCase().includes(q) ||
+          String(d.department || '').toLowerCase().includes(q) ||
           d.status.toLowerCase().includes(q) ||
           String(d.id || '').toLowerCase().includes(q)
         ) {
@@ -86,7 +89,7 @@ function TopBar({ title, subtitle }) {
             key: `doc-${d.id || d.name}`,
             category: 'Doctor',
             title: d.name,
-            meta: `${d.specialty} · ${d.status} (${d.days})`,
+            meta: `${d.department || d.specialty} · ${d.status} (${d.days})`,
             page: 'Doctors',
             query: d.name,
           });
@@ -95,11 +98,12 @@ function TopBar({ title, subtitle }) {
     }
 
     if (allowed.has('Appointments')) {
-      appointments.forEach((a) => {
+      visibleAppointments.forEach((a) => {
         if (
           a.id.toLowerCase().includes(q) ||
           a.patient.toLowerCase().includes(q) ||
           a.doctor.toLowerCase().includes(q) ||
+          String(a.department || '').toLowerCase().includes(q) ||
           a.type.toLowerCase().includes(q) ||
           a.status.toLowerCase().includes(q)
         ) {
@@ -116,11 +120,11 @@ function TopBar({ title, subtitle }) {
     }
 
     if (allowed.has('Admissions')) {
-      admissions.forEach((a) => {
+      visibleAdmissions.forEach((a) => {
         if (
           String(a.id || '').toLowerCase().includes(q) ||
           a.patient.toLowerCase().includes(q) ||
-          a.ward.toLowerCase().includes(q) ||
+          String(a.admissionCategory || a.ward).toLowerCase().includes(q) ||
           a.bed.toLowerCase().includes(q) ||
           a.condition.toLowerCase().includes(q)
         ) {
@@ -128,7 +132,7 @@ function TopBar({ title, subtitle }) {
             key: `adm-${a.id || a.bed}`,
             category: 'Admission',
             title: a.patient,
-            meta: `${a.ward} (${a.bed}) · ${a.condition} · ${a.status}`,
+            meta: `${a.admissionCategory || a.ward} (${a.bed}) · ${a.condition} · ${a.status}`,
             page: 'Admissions',
             query: a.patient,
           });
@@ -137,7 +141,7 @@ function TopBar({ title, subtitle }) {
     }
 
     if (allowed.has('Billing')) {
-      invoices.forEach((inv) => {
+      visibleInvoices.forEach((inv) => {
         if (
           inv.invoice.toLowerCase().includes(q) ||
           inv.patient.toLowerCase().includes(q) ||
@@ -177,7 +181,7 @@ function TopBar({ title, subtitle }) {
     }
 
     if (allowed.has('Laboratory')) {
-      labRequests.forEach((lab) => {
+      visibleLabRequests.forEach((lab) => {
         if (
           lab.id.toLowerCase().includes(q) ||
           lab.patient.toLowerCase().includes(q) ||
@@ -196,8 +200,39 @@ function TopBar({ title, subtitle }) {
       });
     }
 
+    if (allowed.has('Staff')) {
+      visibleStaff.forEach((stf) => {
+        if (
+          stf.id.toLowerCase().includes(q) ||
+          stf.name.toLowerCase().includes(q) ||
+          stf.department.toLowerCase().includes(q) ||
+          stf.designation.toLowerCase().includes(q)
+        ) {
+          results.push({
+            key: `stf-${stf.id}`,
+            category: 'Staff',
+            title: stf.name,
+            meta: `${stf.id} · ${stf.designation} (${stf.department})`,
+            page: 'Staff',
+            query: stf.id,
+          });
+        }
+      });
+    }
+
     return results.slice(0, 12);
-  }, [query, permissions.pages, patients, doctors, appointments, admissions, invoices, pharmacy, labRequests]);
+  }, [
+    query,
+    permissions.pages,
+    visiblePatients,
+    doctors,
+    visibleAppointments,
+    visibleAdmissions,
+    visibleInvoices,
+    pharmacy,
+    visibleLabRequests,
+    visibleStaff,
+  ]);
 
   const unreadCount = useMemo(
     () => notifications.filter((n) => !n.read).length,
@@ -221,7 +256,13 @@ function TopBar({ title, subtitle }) {
   return (
     <header className="topbar" ref={containerRef}>
       <div>
-        <h1>{title}</h1>
+        <div className="topbar-title-row">
+          <h1>{title}</h1>
+          <span className="topbar-hospital-badge">
+            <span>{settings.hospital.logoText || '❤'}</span>
+            <strong>{settings.hospital.name || 'Medix HMS'}</strong>
+          </span>
+        </div>
         <p>{subtitle}</p>
       </div>
 
@@ -233,7 +274,7 @@ function TopBar({ title, subtitle }) {
               type="text"
               className="searchbox-input"
               aria-label="Global search"
-              placeholder="Search patients, doctors, IDs..."
+              placeholder="Search accessible records..."
               value={query}
               onFocus={() => {
                 setSearchOpen(true);

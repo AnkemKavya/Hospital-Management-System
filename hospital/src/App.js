@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import './App.css';
 import './components/Navbar.css';
 import { HospitalProvider, useHospital } from './context/HospitalContext';
@@ -12,13 +12,23 @@ import AdmissionsPage from './pages/AdmissionsPage/AdmissionsPage';
 import BillingPage from './pages/BillingPage/BillingPage';
 import PharmacyPage from './pages/PharmacyPage/PharmacyPage';
 import LaboratoryPage from './pages/LaboratoryPage/LaboratoryPage';
+import StaffPage from './pages/StaffPage/StaffPage';
 import ReportsPage from './pages/Reports/ReportsPage';
 import SettingsPage from './pages/Settings/SettingsPage';
 
 function AppShell() {
-  const { activeNav, currentUser, toast } = useHospital();
+  const { activeNav, currentUser, permissions, settings, toast } = useHospital();
+
+  useEffect(() => {
+    const hospitalName = settings.hospital.name || 'Medix HMS';
+    document.title = `${hospitalName} — Hospital Management System`;
+  }, [settings.hospital.name]);
 
   const renderContent = useMemo(() => {
+    // Enforce strict route-level RBAC guard
+    if (!permissions.pages.includes(activeNav)) {
+      return <DashboardPage />;
+    }
     switch (activeNav) {
       case 'Patients':
         return <PatientsPage />;
@@ -34,6 +44,8 @@ function AppShell() {
         return <PharmacyPage />;
       case 'Laboratory':
         return <LaboratoryPage />;
+      case 'Staff':
+        return <StaffPage />;
       case 'Reports':
         return <ReportsPage />;
       case 'Settings':
@@ -41,7 +53,7 @@ function AppShell() {
       default:
         return <DashboardPage />;
     }
-  }, [activeNav]);
+  }, [activeNav, permissions.pages]);
 
   if (!currentUser.isLoggedIn) {
     return <LoginPage />;

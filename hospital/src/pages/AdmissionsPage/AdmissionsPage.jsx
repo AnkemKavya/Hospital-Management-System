@@ -4,17 +4,28 @@ import TopBar from '../../components/TopBar/TopBar';
 import MetricBox from '../../components/MetricBox/MetricBox';
 import Modal from '../../components/Modal/Modal';
 import { useHospital } from '../../context/HospitalContext';
+import { admissionCategories, hospitalDepartments } from '../../data/mockData';
 import { formatDisplayDate, nextSequentialId, toInputDate } from '../../utils/formatters';
 import './AdmissionsPage.css';
 
-const DEPARTMENTS = ['General Medicine', 'Critical Care', 'Cardiology', 'Pediatrics', 'Surgery', 'Orthopedics'];
+const ADMISSION_TABS = [
+  'All Admissions',
+  'General Ward',
+  'Women Ward',
+  'Men Ward',
+  'Special Room',
+  'ICU',
+  'Emergency Ward',
+];
 
 function AdmissionsPage() {
   const {
+    visibleAdmissions,
     admissions,
     patients,
     doctors,
     wardOccupancy,
+    permissions,
     settings,
     focusedRecord,
     setFocusedRecord,
@@ -23,7 +34,7 @@ function AdmissionsPage() {
   } = useHospital();
 
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All');
+  const [categoryFilter, setCategoryFilter] = useState('All Admissions');
   const [modalMode, setModalMode] = useState(null); // 'admit' | 'edit' | 'view'
   const [selectedAdmission, setSelectedAdmission] = useState(null);
   const [formError, setFormError] = useState('');
@@ -32,14 +43,16 @@ function AdmissionsPage() {
     id: '',
     patient: '',
     admitted: '2026-09-11',
+    admissionCategory: 'General Ward',
     department: 'General Medicine',
-    ward: 'General',
     room: 'R-208',
     bed: 'B-28',
     doctor: '',
     condition: '',
     days: '1',
     status: 'Active',
+    dischargeDate: '',
+    dischargeNotes: '',
   });
 
   const openAdmitModal = () => {
@@ -49,26 +62,28 @@ function AdmissionsPage() {
       id: nextSequentialId(admissions, 'id', 'ADM-', 101, 3),
       patient: patients[0]?.name || '',
       admitted: '2026-09-11',
+      admissionCategory: 'General Ward',
       department: 'General Medicine',
-      ward: 'General',
       room: `R-${201 + admissions.length}`,
       bed: `B-${10 + admissions.length * 3}`,
       doctor: doctors[0]?.name || '',
       condition: '',
       days: '1',
       status: 'Active',
+      dischargeDate: '',
+      dischargeNotes: '',
     });
     setModalMode('admit');
   };
 
   useEffect(() => {
     if (!focusedRecord) return;
-    if (focusedRecord.action === 'new') {
+    if (focusedRecord.action === 'new' && permissions.canManageAdmissions) {
       openAdmitModal();
       setFocusedRecord(null);
     } else if (focusedRecord.query) {
       setSearch(focusedRecord.query);
-      setStatusFilter('All');
+      setCategoryFilter('All Admissions');
       setFocusedRecord(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -81,14 +96,16 @@ function AdmissionsPage() {
       id: adm.id,
       patient: adm.patient,
       admitted: toInputDate(adm.admitted) || '2026-09-11',
+      admissionCategory: adm.admissionCategory || 'General Ward',
       department: adm.department || 'General Medicine',
-      ward: adm.ward,
       room: adm.room || 'R-201',
       bed: adm.bed,
       doctor: adm.doctor,
       condition: adm.condition,
       days: adm.days || '1',
       status: adm.status,
+      dischargeDate: adm.dischargeDate ? toInputDate(adm.dischargeDate) : '',
+      dischargeNotes: adm.dischargeNotes || '',
     });
     setModalMode('edit');
   };
@@ -100,27 +117,29 @@ function AdmissionsPage() {
     const occupancyPct = totalBeds > 0 ? Math.round((occupied / totalBeds) * 100) : 0;
     const awaitingDischarge = Math.max(
       0,
-      admissions.filter((a) => a.status === 'Active' && Number(a.days) >= 7).length + 7
+      visibleAdmissions.filter((a) => a.status === 'Active' && Number(a.days) >= 7).length + 7
     );
     return { totalBeds, occupied, available, occupancyPct, awaitingDischarge };
-  }, [wardOccupancy, admissions]);
+  }, [wardOccupancy, visibleAdmissions]);
 
   const filteredAdmissions = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return admissions.filter((a) => {
-      const matchesStatus = statusFilter === 'All' || a.status === statusFilter;
-      if (!matchesStatus) return false;
+    return visibleAdmissions.filter((a) => {
+      const cat = a.admissionCategory || a.ward;
+      const matchesCat = categoryFilter === 'All Admissions' || cat === categoryFilter;
+      if (!matchesCat) return false;
       if (!q) return true;
       return (
         String(a.id || '').toLowerCase().includes(q) ||
         a.patient.toLowerCase().includes(q) ||
         a.condition.toLowerCase().includes(q) ||
-        a.ward.toLowerCase().includes(q) ||
+        String(cat).toLowerCase().includes(q) ||
+        String(a.room || '').toLowerCase().includes(q) ||
         a.bed.toLowerCase().includes(q) ||
         a.doctor.toLowerCase().includes(q)
       );
     });
-  }, [admissions, search, statusFilter]);
+  }, [visibleAdmissions, search, categoryFilter]);
 
   const handleSave = (e) => {
     e.preventDefault();
@@ -132,8 +151,8 @@ function AdmissionsPage() {
       setFormError('Diagnosis is required.');
       return;
     }
-    if (!formData.bed.trim()) {
-      setFormError('Bed Number is required.');
+    if (!formData.room.trim() || !formData.bed.trim()) {
+      setFormError('Room Number and Bed Number are required.');
       return;
     }
 
@@ -143,6 +162,10 @@ function AdmissionsPage() {
       room: formData.room.trim(),
       bed: formData.bed.trim(),
       admitted: formatDisplayDate(formData.admitted, settings.preferences.dateFormat),
+      dischargeDate: formData.status === 'Discharged'
+        ? formatDisplayDate(formData.dischargeDate || '2026-09-11', settings.preferences.dateFormat)
+        : '',
+      dischargeNotes: formData.dischargeNotes.trim(),
     };
 
     if (modalMode === 'edit' && selectedAdmission) {
@@ -155,7 +178,7 @@ function AdmissionsPage() {
 
   return (
     <>
-      <TopBar title="Admissions" subtitle="Inpatient management" />
+      <TopBar title="Admissions" subtitle="Inpatient ward, room category, and bed management" />
 
       <div className="stats-grid cards-four">
         <MetricBox label="TOTAL BEDS" value={String(bedStats.totalBeds)} note="across all wards" />
@@ -170,18 +193,18 @@ function AdmissionsPage() {
           <input
             type="text"
             aria-label="Search admissions"
-            placeholder="Search by patient, ward, bed, diagnosis or doctor..."
+            placeholder="Search by patient, category, room, bed or diagnosis..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <div className="tabs" role="tablist" aria-label="Filter admissions by status">
-          {['All', 'Active', 'Critical', 'Discharged'].map((tab) => (
+        <div className="tabs" role="tablist" aria-label="Filter admissions by ward category">
+          {ADMISSION_TABS.map((tab) => (
             <button
               key={tab}
               type="button"
-              className={`tab ${statusFilter === tab ? 'active' : ''}`}
-              onClick={() => setStatusFilter(tab)}
+              className={`tab ${categoryFilter === tab ? 'active' : ''}`}
+              onClick={() => setCategoryFilter(tab)}
             >
               {tab}
             </button>
@@ -192,17 +215,20 @@ function AdmissionsPage() {
       <div className="table-card admissions-panel">
         <div className="panel-header with-action">
           <h3>Current Admissions</h3>
-          <button type="button" className="primary-btn small-btn" onClick={openAdmitModal}>
-            + Admit Patient
-          </button>
+          {permissions.canManageAdmissions ? (
+            <button type="button" className="primary-btn small-btn" onClick={openAdmitModal}>
+              + Admit Patient
+            </button>
+          ) : null}
         </div>
 
         <table>
           <thead>
             <tr>
               <th>Patient</th>
-              <th>Ward</th>
-              <th>Bed No.</th>
+              <th>Admission Category</th>
+              <th>Room / Bed</th>
+              <th>Department</th>
               <th>Doctor</th>
               <th>Admitted</th>
               <th>Days</th>
@@ -220,8 +246,11 @@ function AdmissionsPage() {
                       <small>{a.condition} · {a.id}</small>
                     </div>
                   </td>
-                  <td>{a.ward}</td>
-                  <td>{a.bed}</td>
+                  <td>
+                    <span className="pill soft">{a.admissionCategory || a.ward}</span>
+                  </td>
+                  <td>{a.room || '—'} · {a.bed}</td>
+                  <td>{a.department || 'General Medicine'}</td>
                   <td>{a.doctor}</td>
                   <td>{a.admitted}</td>
                   <td>{a.days}</td>
@@ -243,22 +272,29 @@ function AdmissionsPage() {
                     >
                       <FiEye />
                     </button>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      title="Edit admission"
-                      aria-label={`Edit ${a.patient}`}
-                      onClick={() => openEditModal(a)}
-                    >
-                      <FiEdit2 />
-                    </button>
-                    {a.status !== 'Discharged' ? (
+                    {permissions.canManageAdmissions ? (
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        title="Edit admission"
+                        aria-label={`Edit ${a.patient}`}
+                        onClick={() => openEditModal(a)}
+                      >
+                        <FiEdit2 />
+                      </button>
+                    ) : null}
+                    {permissions.canManageAdmissions && a.status !== 'Discharged' ? (
                       <button
                         type="button"
                         className="icon-btn"
                         title="Discharge patient"
                         aria-label={`Discharge ${a.patient}`}
-                        onClick={() => updateAdmission(a.id, { status: 'Discharged' })}
+                        onClick={() =>
+                          updateAdmission(a.id, {
+                            status: 'Discharged',
+                            dischargeDate: formatDisplayDate('2026-09-11', settings.preferences.dateFormat),
+                          })
+                        }
                       >
                         <FiCheckSquare />
                       </button>
@@ -268,8 +304,8 @@ function AdmissionsPage() {
               ))
             ) : (
               <tr>
-                <td colSpan="8" className="empty-table-cell">
-                  No admissions match your filter.
+                <td colSpan="9" className="empty-table-cell">
+                  No admissions match your selected category or search.
                 </td>
               </tr>
             )}
@@ -281,23 +317,13 @@ function AdmissionsPage() {
         isOpen={modalMode === 'admit' || modalMode === 'edit'}
         onClose={() => setModalMode(null)}
         title={modalMode === 'edit' ? `Edit Admission — ${selectedAdmission?.id}` : 'Admit Patient'}
-        subtitle="Assign ward, room, bed, and attending specialist"
+        subtitle="Select admission category, department, room, bed, and doctor"
         size="lg"
       >
         <form onSubmit={handleSave}>
           <div className="hms-form-grid">
             <div className="hms-form-field">
-              <label htmlFor="adm-id">Admission ID</label>
-              <input
-                id="adm-id"
-                type="text"
-                value={formData.id}
-                readOnly={modalMode === 'edit'}
-                onChange={(e) => setFormData((prev) => ({ ...prev, id: e.target.value }))}
-              />
-            </div>
-            <div className="hms-form-field">
-              <label htmlFor="adm-patient">Select Patient *</label>
+              <label htmlFor="adm-patient">Patient Name *</label>
               <select
                 id="adm-patient"
                 value={formData.patient}
@@ -309,6 +335,16 @@ function AdmissionsPage() {
               </select>
             </div>
             <div className="hms-form-field">
+              <label htmlFor="adm-id">Admission ID</label>
+              <input
+                id="adm-id"
+                type="text"
+                value={formData.id}
+                readOnly={modalMode === 'edit'}
+                onChange={(e) => setFormData((prev) => ({ ...prev, id: e.target.value }))}
+              />
+            </div>
+            <div className="hms-form-field">
               <label htmlFor="adm-date">Admission Date</label>
               <input
                 id="adm-date"
@@ -318,31 +354,31 @@ function AdmissionsPage() {
               />
             </div>
             <div className="hms-form-field">
+              <label htmlFor="adm-cat">Admission Category *</label>
+              <select
+                id="adm-cat"
+                value={formData.admissionCategory}
+                onChange={(e) => setFormData((prev) => ({ ...prev, admissionCategory: e.target.value }))}
+              >
+                {admissionCategories.map((cat) => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+            </div>
+            <div className="hms-form-field">
               <label htmlFor="adm-dept">Department</label>
               <select
                 id="adm-dept"
                 value={formData.department}
                 onChange={(e) => setFormData((prev) => ({ ...prev, department: e.target.value }))}
               >
-                {DEPARTMENTS.map((dept) => (
+                {hospitalDepartments.map((dept) => (
                   <option key={dept} value={dept}>{dept}</option>
                 ))}
               </select>
             </div>
             <div className="hms-form-field">
-              <label htmlFor="adm-ward">Ward</label>
-              <select
-                id="adm-ward"
-                value={formData.ward}
-                onChange={(e) => setFormData((prev) => ({ ...prev, ward: e.target.value }))}
-              >
-                {wardOccupancy.map((w) => (
-                  <option key={w.label} value={w.label}>{w.label} ({w.current}/{w.total})</option>
-                ))}
-              </select>
-            </div>
-            <div className="hms-form-field">
-              <label htmlFor="adm-room">Room Number</label>
+              <label htmlFor="adm-room">Room Number *</label>
               <input
                 id="adm-room"
                 type="text"
@@ -403,6 +439,18 @@ function AdmissionsPage() {
                 onChange={(e) => setFormData((prev) => ({ ...prev, condition: e.target.value }))}
               />
             </div>
+            {formData.status === 'Discharged' ? (
+              <div className="hms-form-field full-width">
+                <label htmlFor="adm-discharge-notes">Discharge Instructions</label>
+                <input
+                  id="adm-discharge-notes"
+                  type="text"
+                  placeholder="Discharge summary and follow-up plan"
+                  value={formData.dischargeNotes}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, dischargeNotes: e.target.value }))}
+                />
+              </div>
+            ) : null}
           </div>
 
           {formError ? <div className="hms-form-error">{formError}</div> : null}
@@ -422,27 +470,33 @@ function AdmissionsPage() {
         isOpen={modalMode === 'view' && Boolean(selectedAdmission)}
         onClose={() => setModalMode(null)}
         title={`Admission ${selectedAdmission?.id}`}
-        subtitle={`${selectedAdmission?.patient} · ${selectedAdmission?.ward}`}
+        subtitle={`${selectedAdmission?.patient} · ${selectedAdmission?.admissionCategory || selectedAdmission?.ward}`}
         size="sm"
       >
         {selectedAdmission ? (
           <>
             <div className="hms-detail-grid">
               <div className="hms-detail-item"><span>Patient</span><strong>{selectedAdmission.patient}</strong></div>
+              <div className="hms-detail-item"><span>Admission Category</span><strong>{selectedAdmission.admissionCategory || selectedAdmission.ward}</strong></div>
               <div className="hms-detail-item"><span>Department</span><strong>{selectedAdmission.department || 'General Medicine'}</strong></div>
-              <div className="hms-detail-item"><span>Ward / Room</span><strong>{selectedAdmission.ward} · {selectedAdmission.room || '—'}</strong></div>
-              <div className="hms-detail-item"><span>Bed No.</span><strong>{selectedAdmission.bed}</strong></div>
+              <div className="hms-detail-item"><span>Room / Bed</span><strong>{selectedAdmission.room || '—'} · {selectedAdmission.bed}</strong></div>
               <div className="hms-detail-item"><span>Doctor</span><strong>{selectedAdmission.doctor}</strong></div>
               <div className="hms-detail-item"><span>Admitted / Days</span><strong>{selectedAdmission.admitted} ({selectedAdmission.days}d)</strong></div>
               <div className="hms-detail-item full-width"><span>Diagnosis</span><strong>{selectedAdmission.condition}</strong></div>
+              {selectedAdmission.dischargeDate ? (
+                <div className="hms-detail-item full-width"><span>Discharge</span><strong>{selectedAdmission.dischargeDate} {selectedAdmission.dischargeNotes ? `— ${selectedAdmission.dischargeNotes}` : ''}</strong></div>
+              ) : null}
             </div>
             <div className="hms-form-actions">
-              {selectedAdmission.status !== 'Discharged' ? (
+              {permissions.canManageAdmissions && selectedAdmission.status !== 'Discharged' ? (
                 <button
                   type="button"
                   className="secondary-btn"
                   onClick={() => {
-                    updateAdmission(selectedAdmission.id, { status: 'Discharged' });
+                    updateAdmission(selectedAdmission.id, {
+                      status: 'Discharged',
+                      dischargeDate: formatDisplayDate('2026-09-11', settings.preferences.dateFormat),
+                    });
                     setModalMode(null);
                   }}
                 >

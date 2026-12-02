@@ -10,8 +10,8 @@ import './BillingPage.css';
 
 function BillingPage() {
   const {
-    invoices,
-    patients,
+    visibleInvoices: invoices,
+    visiblePatients: patients,
     permissions,
     settings,
     focusedRecord,
