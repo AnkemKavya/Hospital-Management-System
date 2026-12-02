@@ -1,0 +1,19 @@
+# Environment files & secrets
+.env
+.env.*
+**/.env
+**/.env.*
+hospital/.net_backend/.env
+hospital/backend/.env
+
+# .NET build artifacts
+**/bin/
+**/obj/
+.vs/
+*.user
+
+# Node / React artifacts
+node_modules/
+hospital/build/
+.DS_Store
+npm-debug.log*

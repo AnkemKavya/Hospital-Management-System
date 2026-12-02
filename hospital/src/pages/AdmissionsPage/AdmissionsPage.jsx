@@ -141,7 +141,7 @@ function AdmissionsPage() {
     });
   }, [visibleAdmissions, search, categoryFilter]);
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!formData.patient) {
       setFormError('Please select a patient.');
@@ -168,10 +168,12 @@ function AdmissionsPage() {
       dischargeNotes: formData.dischargeNotes.trim(),
     };
 
-    if (modalMode === 'edit' && selectedAdmission) {
-      updateAdmission(selectedAdmission.id, payload);
-    } else {
-      admitPatient(payload);
+    const res = modalMode === 'edit' && selectedAdmission
+      ? await updateAdmission(selectedAdmission.id, payload)
+      : await admitPatient(payload);
+    if (res && res.ok === false) {
+      setFormError(res.error);
+      return;
     }
     setModalMode(null);
   };

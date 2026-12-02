@@ -119,7 +119,7 @@ function PharmacyPage() {
     updateDrug(drug.id, { stock: nextStock, status: nextStatus });
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!formData.name.trim()) {
       setFormError('Drug Name is required.');
@@ -155,10 +155,12 @@ function PharmacyPage() {
       status: derivedStatus,
     };
 
-    if (modalMode === 'edit' && selectedDrug) {
-      updateDrug(selectedDrug.id, payload);
-    } else {
-      addDrug(payload);
+    const res = modalMode === 'edit' && selectedDrug
+      ? await updateDrug(selectedDrug.id, payload)
+      : await addDrug(payload);
+    if (res && res.ok === false) {
+      setFormError(res.error);
+      return;
     }
     setModalMode(null);
   };

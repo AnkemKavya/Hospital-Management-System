@@ -168,7 +168,7 @@ function AppointmentsPage() {
     setFormError('');
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!formData.patient) {
       setFormError('Please select a patient.');
@@ -200,12 +200,16 @@ function AppointmentsPage() {
     };
 
     if (modalMode === 'edit' && selectedAppointment) {
-      updateAppointment(selectedAppointment.id, payload);
+      const res = await updateAppointment(selectedAppointment.id, payload);
+      if (res && res.ok === false) {
+        setFormError(res.error);
+        return;
+      }
       setModalMode(null);
       return;
     }
 
-    const res = bookAppointment(payload);
+    const res = await bookAppointment(payload);
     if (!res.ok) {
       setFormError(res.error);
       return;

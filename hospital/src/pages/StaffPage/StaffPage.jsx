@@ -179,7 +179,7 @@ function StaffPage() {
     reader.readAsDataURL(file);
   };
 
-  const handleSaveStaff = (e) => {
+  const handleSaveStaff = async (e) => {
     e.preventDefault();
     const cleanName = staffForm.name.trim();
     const cleanEmail = staffForm.email.trim();
@@ -222,22 +222,24 @@ function StaffPage() {
       ...(modalMode === 'add' && staffForm.initialPassword ? { initialPassword: staffForm.initialPassword } : {}),
     };
 
-    if (modalMode === 'edit' && activeStaff) {
-      updateStaff(activeStaff.id, payload);
-    } else {
-      addStaff(payload);
+    const res = modalMode === 'edit' && activeStaff
+      ? await updateStaff(activeStaff.id, payload)
+      : await addStaff(payload);
+    if (res && res.ok === false) {
+      setFormError(res.error);
+      return;
     }
     setModalMode(null);
   };
 
-  const handlePasswordReset = (e) => {
+  const handlePasswordReset = async (e) => {
     e.preventDefault();
     if (!activeStaff) return;
     if (!resetPasswordInput || resetPasswordInput.length < 8) {
       setResetError('New password must be at least 8 characters.');
       return;
     }
-    const result = resetAccountPassword(activeStaff.email, resetPasswordInput);
+    const result = await resetAccountPassword(activeStaff.email, resetPasswordInput);
     if (!result.ok) {
       setResetError(result.error);
       return;

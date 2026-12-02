@@ -144,7 +144,7 @@ function DoctorsPage() {
     setModalMode('edit');
   };
 
-  const handleSaveDoctor = (e) => {
+  const handleSaveDoctor = async (e) => {
     e.preventDefault();
     if (!doctorForm.name.trim()) {
       setFormError('Doctor Name is required.');
@@ -165,10 +165,12 @@ function DoctorsPage() {
       room: doctorForm.room.trim(),
     };
 
-    if (modalMode === 'edit' && activeDoctor) {
-      updateDoctor(activeDoctor.id, payload);
-    } else {
-      addDoctor(payload);
+    const res = modalMode === 'edit' && activeDoctor
+      ? await updateDoctor(activeDoctor.id, payload)
+      : await addDoctor(payload);
+    if (res && res.ok === false) {
+      setFormError(res.error);
+      return;
     }
     setModalMode(null);
   };

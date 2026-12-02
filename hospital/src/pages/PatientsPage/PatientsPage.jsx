@@ -30,6 +30,7 @@ function PatientsPage() {
     focusedRecord,
     setFocusedRecord,
     getDoctorScheduleInfo,
+    fetchPatientProfile,
     addPatient,
     updatePatient,
     deletePatient,
@@ -45,6 +46,7 @@ function PatientsPage() {
   const [statusFilter, setStatusFilter] = useState('All');
   const [modalMode, setModalMode] = useState(null); // 'add' | 'edit' | 'view' | 'delete' | 'schedule'
   const [selectedPatient, setSelectedPatient] = useState(null);
+  const [remoteProfile, setRemoteProfile] = useState(null);
   const [profileTab, setProfileTab] = useState('personal');
   const [formError, setFormError] = useState('');
 
@@ -145,11 +147,16 @@ function PatientsPage() {
     setModalMode('edit');
   };
 
-  const openViewModal = (patient) => {
+  const openViewModal = async (patient) => {
     setSelectedPatient(patient);
+    setRemoteProfile(null);
     setProfileTab('personal');
     setFormError('');
     setModalMode('view');
+    const res = await fetchPatientProfile(patient.id);
+    if (res.ok && res.data) {
+      setRemoteProfile(res.data);
+    }
   };
 
   const activePatient = useMemo(
@@ -193,7 +200,7 @@ function PatientsPage() {
     [getDoctorScheduleInfo, scheduleDoctor, scheduleDisplayDate]
   );
 
-  const handleSavePatient = (e, andSchedule = false) => {
+  const handleSavePatient = async (e, andSchedule = false) => {
     e.preventDefault();
     if (!formData.name.trim()) {
       setFormError('Patient Name is required.');
@@ -225,20 +232,24 @@ function PatientsPage() {
     };
 
     if (modalMode === 'edit' && activePatient) {
-      updatePatient(activePatient.id, payload);
+      const res = await updatePatient(activePatient.id, payload);
+      if (res && res.ok === false) {
+        setFormError(res.error);
+        return;
+      }
       setModalMode(null);
       return;
     }
 
-    const created = addPatient(payload);
+    const created = await addPatient(payload);
     if (andSchedule && created) {
       openScheduleModal(created);
-    } else {
+    } else if (created) {
       setModalMode(null);
     }
   };
 
-  const handleConfirmSchedule = (e) => {
+  const handleConfirmSchedule = async (e) => {
     e.preventDefault();
     if (!activePatient) return;
     if (!scheduleDoctor) {
@@ -254,7 +265,7 @@ function PatientsPage() {
       return;
     }
 
-    const res = bookAppointment({
+    const res = await bookAppointment({
       patient: activePatient.name,
       doctor: scheduleDoctor,
       department: doctorAvailability.doctor?.department || doctorAvailability.doctor?.specialty,
@@ -278,6 +289,33 @@ function PatientsPage() {
 
   const patientProfileData = useMemo(() => {
     if (!activePatient || modalMode !== 'view') return null;
+    if (remoteProfile && remoteProfile.patient?.id === activePatient.id) {
+      return {
+        appointments: remoteProfile.appointments || [],
+        admissions: remoteProfile.admissions || [],
+        labs: remoteProfile.laboratoryReports || [],
+        prescriptions: remoteProfile.prescriptions || [],
+        history: (remoteProfile.medicalHistory || []).map((h) => ({
+          id: h.id,
+          patient: activePatient.name,
+          date: h.date,
+          doctor: h.doctorName || activePatient.doctor,
+          diagnosis: h.diagnosis,
+          notes: h.notes,
+        })),
+        vitals: (remoteProfile.vitals || []).map((v) => ({
+          id: v.id,
+          patient: activePatient.name,
+          recordedAt: v.recordedAt,
+          bp: v.bloodPressure,
+          hr: v.heartRate,
+          temp: v.temperature,
+          spo2: v.spO2,
+        })),
+        invoices: permissions.canAccessBilling ? (remoteProfile.invoices || []) : [],
+        documents: remoteProfile.documents || [],
+      };
+    }
     const name = activePatient.name;
     return {
       appointments: appointments.filter((a) => a.patient === name),
@@ -292,6 +330,7 @@ function PatientsPage() {
   }, [
     activePatient,
     modalMode,
+    remoteProfile,
     appointments,
     admissions,
     labRequests,

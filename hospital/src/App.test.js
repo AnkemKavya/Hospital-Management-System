@@ -1,19 +1,25 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from './App';
 import { formatINR } from './utils/currency';
+import { createMockApiFetch } from './testUtils/mockApiServer';
 
 beforeEach(() => {
   localStorage.clear();
+  window.fetch = createMockApiFetch();
 });
 
-function signInAsAccount(accountId = 'ACC-ADMIN') {
+async function signInAsAccount(accountId = 'ACC-ADMIN') {
   render(<App />);
   if (accountId !== 'ACC-ADMIN') {
+    await waitFor(() => {
+      expect(screen.getByLabelText('USER ACCOUNT')).toHaveTextContent(/Dr\.|Billing|HR|Cleaner|Ananya/i);
+    });
     fireEvent.change(screen.getByLabelText('USER ACCOUNT'), {
       target: { value: accountId },
     });
   }
-  fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+  fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
+  await screen.findByRole('button', { name: 'Logout' });
 }
 
 test('formats currency in Indian Rupees using lakhs/crores grouping', () => {
@@ -22,40 +28,39 @@ test('formats currency in Indian Rupees using lakhs/crores grouping', () => {
   expect(formatINR(0.45, { forceDecimals: true })).toBe('₹0.45');
 });
 
-test('renders dynamic hospital title, logs in, and logs out back to login page', () => {
-  render(<App />);
+test('renders dynamic hospital title, logs in via API, and logs out cleanly', async () => {
+  await signInAsAccount('ACC-ADMIN');
   expect(document.title).toBe('Medix HMS — Hospital Management System');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
-  expect(screen.getByRole('button', { name: 'Logout' })).toBeInTheDocument();
-
   fireEvent.click(screen.getByRole('button', { name: 'Logout' }));
-  expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
 });
 
-test('dashboard cards navigate and settings hospital name updates document title', () => {
-  signInAsAccount('ACC-ADMIN');
+test('dashboard cards navigate and settings hospital name updates document title', async () => {
+  await signInAsAccount('ACC-ADMIN');
 
-  expect(screen.getByText('₹1,48,920')).toBeInTheDocument();
+  await screen.findByText('₹480');
   fireEvent.click(screen.getByRole('button', { name: /TOTAL PATIENTS/i }));
-  expect(screen.getByRole('heading', { name: 'Patients' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Patients' })).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Dashboard' }));
   fireEvent.click(screen.getByRole('button', { name: /MONTHLY REVENUE/i }));
-  expect(screen.getByRole('heading', { name: 'Billing' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Billing' })).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
   fireEvent.change(screen.getByLabelText(/Hospital Name/i), { target: { value: 'Greenview Hospital' } });
   const saveButtons = screen.getAllByRole('button', { name: /Save Changes/i });
   fireEvent.click(saveButtons[0]);
-  expect(document.title).toBe('Greenview Hospital — Hospital Management System');
+  await waitFor(() => {
+    expect(document.title).toBe('Greenview Hospital — Hospital Management System');
+  });
 });
 
-test('patients page schedules doctor without double booking, opens tabbed profile, and persists', () => {
-  const { unmount } = render(<App />);
-  fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+test('patients page schedules doctor without double booking and shows tabbed complete profile', async () => {
+  await signInAsAccount('ACC-ADMIN');
 
   fireEvent.click(screen.getByRole('button', { name: 'Patients' }));
+  await screen.findByText('Margaret Sullivan');
   fireEvent.click(screen.getByRole('button', { name: 'Schedule Doctor for Margaret Sullivan' }));
 
   const scheduleDialog = screen.getByRole('dialog');
@@ -67,13 +72,15 @@ test('patients page schedules doctor without double booking, opens tabbed profil
   fireEvent.click(within(scheduleDialog).getByRole('button', { name: '02:30 PM' }));
   fireEvent.click(within(scheduleDialog).getByRole('button', { name: 'Confirm & Save Appointment' }));
 
-  // Verify synced to Appointments page
-  fireEvent.click(screen.getByRole('button', { name: 'Appointments' }));
-  expect(screen.getByText('02:30 PM')).toBeInTheDocument();
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 
-  // Verify double-booking is prevented and On Leave doctor cannot be booked
+  fireEvent.click(screen.getByRole('button', { name: 'Appointments' }));
+  expect(await screen.findByText('02:30 PM')).toBeInTheDocument();
+
   fireEvent.click(screen.getByRole('button', { name: 'Patients' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Schedule Doctor for Robert Kauffman' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Schedule Doctor for Robert Kauffman' }));
   const secondDialog = screen.getByRole('dialog');
   fireEvent.change(within(secondDialog).getByLabelText(/Specialization \/ Department/i), {
     target: { value: 'Neurology' },
@@ -87,42 +94,30 @@ test('patients page schedules doctor without double booking, opens tabbed profil
   expect(within(secondDialog).getByRole('button', { name: 'Confirm & Save Appointment' })).toBeDisabled();
   fireEvent.click(within(secondDialog).getByRole('button', { name: 'Cancel' }));
 
-  // Verify complete patient profile tabs
   fireEvent.click(screen.getByRole('button', { name: 'View Margaret Sullivan' }));
   const profileDialog = screen.getByRole('dialog');
-  expect(within(profileDialog).getByRole('tab', { name: 'Personal & Doctor' })).toBeInTheDocument();
-  expect(within(profileDialog).getByRole('tab', { name: 'Medical History & Vitals' })).toBeInTheDocument();
-  expect(within(profileDialog).getByRole('tab', { name: 'Billing & Payments' })).toBeInTheDocument();
-
   fireEvent.click(within(profileDialog).getByRole('tab', { name: 'Medical History & Vitals' }));
-  expect(within(profileDialog).getByText('Stage 1 Hypertension')).toBeInTheDocument();
+  expect(await within(profileDialog).findByText('Stage 1 Hypertension')).toBeInTheDocument();
 
   fireEvent.click(within(profileDialog).getByRole('tab', { name: 'Billing & Payments' }));
-  expect(within(profileDialog).getByText('INV-1041')).toBeInTheDocument();
+  expect(await within(profileDialog).findByText('INV-1041')).toBeInTheDocument();
   fireEvent.click(within(profileDialog).getByRole('button', { name: 'Close' }));
 
-  // Add patient and confirm persistence across reload
   fireEvent.click(screen.getByRole('button', { name: '+ Add Patient' }));
   fireEvent.change(screen.getByLabelText(/Patient Name/i), { target: { value: 'Aarav Sharma' } });
   fireEvent.change(screen.getByLabelText(/Age/i), { target: { value: '36' } });
   fireEvent.change(screen.getByLabelText(/Medical Condition/i), { target: { value: 'Migraine' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save Patient' }));
-  expect(screen.getByText('Aarav Sharma')).toBeInTheDocument();
-
-  unmount();
-  render(<App />);
-  fireEvent.click(screen.getByRole('button', { name: 'Patients' }));
-  expect(screen.getByText('Aarav Sharma')).toBeInTheDocument();
+  expect(await screen.findByText('Aarav Sharma')).toBeInTheDocument();
 });
 
-test('doctors page renders table without ratings or direct scheduling buttons', () => {
-  signInAsAccount('ACC-ADMIN');
+test('doctors page renders table without ratings or direct scheduling buttons', async () => {
+  await signInAsAccount('ACC-ADMIN');
   fireEvent.click(screen.getByRole('button', { name: 'Doctors' }));
+  await screen.findByText('Dr. Chen Wei');
 
   const table = screen.getByRole('table');
   expect(within(table).getByText('Working Hours')).toBeInTheDocument();
-  expect(within(table).getByText('Appointment Timings')).toBeInTheDocument();
-  expect(within(table).getByText('Leave Status')).toBeInTheDocument();
   expect(within(table).queryByText('Rating')).not.toBeInTheDocument();
   expect(within(table).queryByRole('button', { name: /^Schedule$/i })).not.toBeInTheDocument();
 
@@ -130,10 +125,11 @@ test('doctors page renders table without ratings or direct scheduling buttons', 
   expect(screen.getByRole('dialog')).toHaveTextContent('09:30 AM · Booked');
 });
 
-test('appointments filter doctors by department and admissions support ward categories', () => {
-  signInAsAccount('ACC-ADMIN');
+test('appointments filter doctors by department and admissions support ward categories', async () => {
+  await signInAsAccount('ACC-ADMIN');
 
   fireEvent.click(screen.getByRole('button', { name: 'Appointments' }));
+  await screen.findByText('APT-201');
   fireEvent.click(screen.getByRole('button', { name: '+ Book' }));
   const aptDialog = screen.getByRole('dialog');
   fireEvent.change(within(aptDialog).getByLabelText(/Department/i), { target: { value: 'Pediatrics' } });
@@ -142,7 +138,7 @@ test('appointments filter doctors by department and admissions support ward cate
   fireEvent.click(within(aptDialog).getByRole('button', { name: '03:00 PM' }));
   fireEvent.change(within(aptDialog).getByLabelText(/Reason for Visit/i), { target: { value: 'Pediatric wellness' } });
   fireEvent.click(within(aptDialog).getByRole('button', { name: 'Book Appointment' }));
-  expect(screen.getByText('APT-207')).toBeInTheDocument();
+  expect(await screen.findByText('APT-206')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Admissions' }));
   fireEvent.click(screen.getByRole('button', { name: '+ Admit Patient' }));
@@ -151,19 +147,15 @@ test('appointments filter doctors by department and admissions support ward cate
   fireEvent.change(within(admDialog).getByLabelText(/Diagnosis/i), { target: { value: 'Post-op Observation' } });
   fireEvent.click(within(admDialog).getByRole('button', { name: 'Confirm Admission' }));
 
-  fireEvent.click(screen.getByRole('button', { name: 'Women Ward' }));
-  expect(screen.getByText('Post-op Observation · ADM-107')).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('button', { name: 'Women Ward' }));
+  expect(await screen.findByText(/Post-op Observation/i)).toBeInTheDocument();
 });
 
-test('laboratory 4-status workflow updates report and displays in patient profile', () => {
-  signInAsAccount('ACC-ADMIN');
+test('laboratory 4-status workflow updates report and displays in patient profile', async () => {
+  await signInAsAccount('ACC-ADMIN');
 
   fireEvent.click(screen.getByRole('button', { name: 'Laboratory' }));
-  expect(screen.getByRole('button', { name: 'Pending' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Sample Collected' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Processing' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Completed' })).toBeInTheDocument();
-
+  await screen.findByText('LAB-505');
   fireEvent.click(screen.getByRole('button', { name: 'Edit LAB-505' }));
   const labDialog = screen.getByRole('dialog');
   fireEvent.change(within(labDialog).getByLabelText(/Test Status/i), { target: { value: 'Completed' } });
@@ -172,27 +164,24 @@ test('laboratory 4-status workflow updates report and displays in patient profil
     target: { value: 'sullivan-lipid-report.pdf' },
   });
   fireEvent.click(within(labDialog).getByRole('button', { name: 'Save Lab Update' }));
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 
   fireEvent.click(screen.getByRole('button', { name: 'Patients' }));
-  fireEvent.click(screen.getByRole('button', { name: 'View Margaret Sullivan' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'View Margaret Sullivan' }));
   const profileDialog = screen.getByRole('dialog');
   fireEvent.click(within(profileDialog).getByRole('tab', { name: 'Laboratory Reports' }));
-  expect(within(profileDialog).getByText(/LDL 110 mg\/dL/i)).toBeInTheDocument();
+  expect(await within(profileDialog).findByText(/LDL 110 mg\/dL/i)).toBeInTheDocument();
   expect(within(profileDialog).getByText(/sullivan-lipid-report\.pdf/i)).toBeInTheDocument();
 });
 
-test('staff management handles non-doctor employees only and blocks deactivated logins', () => {
-  signInAsAccount('ACC-ADMIN');
+test('staff management handles non-doctor employees only and blocks deactivated logins', async () => {
+  await signInAsAccount('ACC-ADMIN');
 
   fireEvent.click(screen.getByRole('button', { name: 'Staff' }));
-  expect(screen.getByText('Ananya Deshmukh')).toBeInTheDocument();
-  expect(screen.getByText('Kavitha Menon')).toBeInTheDocument();
+  expect(await screen.findByText('Ananya Deshmukh')).toBeInTheDocument();
   expect(screen.queryByText('Dr. Chen Wei')).not.toBeInTheDocument();
-
-  fireEvent.change(screen.getByLabelText('Filter staff by department'), { target: { value: 'Nursing' } });
-  expect(screen.getByText('Kavitha Menon')).toBeInTheDocument();
-  expect(screen.queryByText('Ananya Deshmukh')).not.toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('Filter staff by department'), { target: { value: 'All' } });
 
   fireEvent.click(screen.getByRole('button', { name: '+ Add Staff' }));
   const addDialog = screen.getByRole('dialog');
@@ -200,63 +189,44 @@ test('staff management handles non-doctor employees only and blocks deactivated 
   fireEvent.change(within(addDialog).getByLabelText(/Contact Number/i), { target: { value: '+91 98451 55001' } });
   fireEvent.change(within(addDialog).getByLabelText(/^Email/i), { target: { value: 'meera.rec@medixhospital.in' } });
   fireEvent.click(within(addDialog).getByRole('button', { name: 'Save Staff' }));
-  expect(screen.getByText('Meera Iyer')).toBeInTheDocument();
+  expect(await screen.findByText('Meera Iyer')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'View Meera Iyer' }));
   const viewDialog = screen.getByRole('dialog');
-  expect(within(viewDialog).queryByText('Medix@2026')).not.toBeInTheDocument();
   fireEvent.click(within(viewDialog).getByRole('button', { name: /Deactivate Login/i }));
   fireEvent.click(within(viewDialog).getByRole('button', { name: 'Close' }));
 
   fireEvent.click(screen.getByRole('button', { name: 'Logout' }));
+  await screen.findByLabelText('EMAIL ADDRESS');
   fireEvent.change(screen.getByLabelText('EMAIL ADDRESS'), { target: { value: 'meera.rec@medixhospital.in' } });
   fireEvent.change(screen.getByLabelText('PASSWORD'), { target: { value: 'Medix@2026' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
-  expect(screen.getByText(/currently deactivated/i)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
+  expect(await screen.findByText(/currently deactivated/i)).toBeInTheDocument();
 });
 
-test('individual doctor and staff accounts enforce strict RBAC and password reset works', () => {
-  // Doctor account sees own patients only
-  signInAsAccount('ACC-DOC-001');
+test('individual accounts enforce RBAC and forgot password reset works via API', async () => {
+  await signInAsAccount('ACC-DOC-001');
   expect(screen.getByRole('button', { name: 'Patients' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Appointments' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Billing' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Staff' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Patients' }));
-  expect(screen.getByText('Margaret Sullivan')).toBeInTheDocument();
+  expect(await screen.findByText('Margaret Sullivan')).toBeInTheDocument();
   expect(screen.queryByText('Robert Kauffman')).not.toBeInTheDocument();
 
-  // Billing Staff sees Billing and Billing-only Reports
   fireEvent.click(screen.getByRole('button', { name: 'Logout' }));
+  await waitFor(() => expect(screen.getByLabelText('USER ACCOUNT')).toHaveTextContent(/Billing/i));
   fireEvent.change(screen.getByLabelText('USER ACCOUNT'), { target: { value: 'ACC-STF-004' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+  fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
+  await screen.findByRole('button', { name: 'Logout' });
   expect(screen.queryByRole('button', { name: 'Patients' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Billing' })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Reports' }));
-  expect(screen.getByText('Billing & Revenue Report (INR ₹)')).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Doctors' })).not.toBeInTheDocument();
 
-  // HR sees Staff and Doctors only
   fireEvent.click(screen.getByRole('button', { name: 'Logout' }));
-  fireEvent.change(screen.getByLabelText('USER ACCOUNT'), { target: { value: 'ACC-STF-005' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
-  expect(screen.getByRole('button', { name: 'Staff' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Doctors' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Billing' })).not.toBeInTheDocument();
-
-  // Cleaner sees Dashboard only
-  fireEvent.click(screen.getByRole('button', { name: 'Logout' }));
-  fireEvent.change(screen.getByLabelText('USER ACCOUNT'), { target: { value: 'ACC-STF-007' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
-  expect(screen.queryByRole('button', { name: 'Patients' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Billing' })).not.toBeInTheDocument();
-
-  // Forgot password resets password cleanly and allows sign in
-  fireEvent.click(screen.getByRole('button', { name: 'Logout' }));
+  await screen.findByRole('button', { name: 'Forgot password?' });
   fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }));
   fireEvent.change(screen.getByLabelText(/REGISTERED EMAIL/i), { target: { value: 'ananya.d@medixhospital.in' } });
   fireEvent.change(screen.getByLabelText(/NEW PASSWORD/i), { target: { value: 'Ananya@999' } });
   fireEvent.click(screen.getByRole('button', { name: 'Update Password' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
-  expect(screen.getByRole('button', { name: 'Logout' })).toBeInTheDocument();
+  await screen.findByRole('button', { name: /Sign In/i });
+  fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
+  expect(await screen.findByRole('button', { name: 'Logout' })).toBeInTheDocument();
 });

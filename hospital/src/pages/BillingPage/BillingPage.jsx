@@ -12,12 +12,14 @@ function BillingPage() {
   const {
     visibleInvoices: invoices,
     visiblePatients: patients,
+    payments,
     permissions,
     settings,
     focusedRecord,
     setFocusedRecord,
     createInvoice,
     updateInvoice,
+    recordPayment,
   } = useHospital();
 
   const [search, setSearch] = useState('');
@@ -25,6 +27,8 @@ function BillingPage() {
   const [modalMode, setModalMode] = useState(null); // 'create' | 'edit' | 'view'
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [formError, setFormError] = useState('');
+  const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('UPI');
 
   const [formData, setFormData] = useState({
     invoice: '',
@@ -143,7 +147,7 @@ function BillingPage() {
     });
   }, [invoices, search, statusFilter]);
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!formData.patient) {
       setFormError('Please select a patient.');
@@ -180,10 +184,12 @@ function BillingPage() {
       status: derivedStatus,
     };
 
-    if (modalMode === 'edit' && selectedInvoice) {
-      updateInvoice(selectedInvoice.invoice, payload);
-    } else {
-      createInvoice(payload);
+    const res = modalMode === 'edit' && selectedInvoice
+      ? await updateInvoice(selectedInvoice.invoice, payload)
+      : await createInvoice(payload);
+    if (res && res.ok === false) {
+      setFormError(res.error);
+      return;
     }
     setModalMode(null);
   };
@@ -304,6 +310,8 @@ function BillingPage() {
                       aria-label={`View ${b.invoice}`}
                       onClick={() => {
                         setSelectedInvoice(b);
+                        setPaymentAmount(String(b.balance || ''));
+                        setFormError('');
                         setModalMode('view');
                       }}
                     >
@@ -523,31 +531,104 @@ function BillingPage() {
         size="md"
       >
         {selectedInvoice ? (
-          <>
-            <div className="hms-detail-grid">
-              <div className="hms-detail-item"><span>Patient</span><strong>{selectedInvoice.patient}</strong></div>
-              <div className="hms-detail-item"><span>Payment Status</span><strong>{selectedInvoice.status}</strong></div>
-              <div className="hms-detail-item"><span>Invoice Date</span><strong>{selectedInvoice.date}</strong></div>
-              <div className="hms-detail-item"><span>Due Date</span><strong>{selectedInvoice.dueDate || '—'}</strong></div>
-              <div className="hms-detail-item"><span>Consultation</span><strong>{formatINR(selectedInvoice.consultationCharge || 0)}</strong></div>
-              <div className="hms-detail-item"><span>Room Charges</span><strong>{formatINR(selectedInvoice.roomCharge || 0)}</strong></div>
-              <div className="hms-detail-item"><span>Medicine</span><strong>{formatINR(selectedInvoice.medicineCharge || 0)}</strong></div>
-              <div className="hms-detail-item"><span>Laboratory</span><strong>{formatINR(selectedInvoice.labCharge || 0)}</strong></div>
-              <div className="hms-detail-item"><span>Total Amount</span><strong>{formatINR(selectedInvoice.total)}</strong></div>
-              <div className="hms-detail-item"><span>Balance Due</span><strong>{formatINR(selectedInvoice.balance)}</strong></div>
-            </div>
-            <div className="hms-form-actions">
-              <button type="button" className="secondary-btn" onClick={() => handleDownloadReceipt(selectedInvoice)}>
-                <FiDownload /> Download
-              </button>
-              <button type="button" className="secondary-btn" onClick={() => window.print()}>
-                <FiPrinter /> Print
-              </button>
-              <button type="button" className="primary-sm" onClick={() => setModalMode(null)}>
-                Close
-              </button>
-            </div>
-          </>
+          (() => {
+            const liveInv = invoices.find((i) => i.invoice === selectedInvoice.invoice) || selectedInvoice;
+            const invPayments = (payments || []).filter((p) => p.invoice === liveInv.invoice);
+            return (
+              <>
+                <div className="hms-detail-grid">
+                  <div className="hms-detail-item"><span>Patient</span><strong>{liveInv.patient}</strong></div>
+                  <div className="hms-detail-item"><span>Payment Status</span><strong>{liveInv.status}</strong></div>
+                  <div className="hms-detail-item"><span>Invoice Date</span><strong>{liveInv.date}</strong></div>
+                  <div className="hms-detail-item"><span>Due Date</span><strong>{liveInv.dueDate || '—'}</strong></div>
+                  <div className="hms-detail-item"><span>Consultation</span><strong>{formatINR(liveInv.consultationCharge || 0)}</strong></div>
+                  <div className="hms-detail-item"><span>Room Charges</span><strong>{formatINR(liveInv.roomCharge || 0)}</strong></div>
+                  <div className="hms-detail-item"><span>Medicine</span><strong>{formatINR(liveInv.medicineCharge || 0)}</strong></div>
+                  <div className="hms-detail-item"><span>Laboratory</span><strong>{formatINR(liveInv.labCharge || 0)}</strong></div>
+                  <div className="hms-detail-item"><span>Total Amount</span><strong>{formatINR(liveInv.total)}</strong></div>
+                  <div className="hms-detail-item"><span>Balance Due</span><strong>{formatINR(liveInv.balance)}</strong></div>
+                </div>
+
+                {invPayments.length > 0 ? (
+                  <>
+                    <h4 className="hms-section-subtitle">Payment History ({invPayments.length})</h4>
+                    <div className="hms-inline-list">
+                      {invPayments.map((pay) => (
+                        <div key={pay.id} className="hms-inline-row">
+                          <span><strong>{pay.id}</strong> · {pay.paymentMethod}</span>
+                          <span>{formatINR(pay.amount)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : null}
+
+                {permissions.canEditInvoices && Number(liveInv.balance) > 0 && liveInv.status !== 'Cancelled' ? (
+                  <form
+                    style={{ marginTop: '10px', padding: '10px', borderRadius: '10px', background: '#F0F7F5', border: '1px solid #DFEAE6' }}
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const amt = parseAmount(paymentAmount);
+                      if (amt <= 0) {
+                        setFormError('Payment amount must be greater than ₹0.');
+                        return;
+                      }
+                      const res = await recordPayment(liveInv.invoice, { amount: amt, paymentMethod });
+                      if (!res.ok) {
+                        setFormError(res.error);
+                        return;
+                      }
+                      setFormError('');
+                      setPaymentAmount('');
+                    }}
+                  >
+                    <div className="hms-form-grid">
+                      <div className="hms-form-field">
+                        <label htmlFor="pay-amt">Record Payment (₹)</label>
+                        <input
+                          id="pay-amt"
+                          type="number"
+                          min="1"
+                          step="0.01"
+                          value={paymentAmount}
+                          onChange={(e) => setPaymentAmount(e.target.value)}
+                        />
+                      </div>
+                      <div className="hms-form-field">
+                        <label htmlFor="pay-method">Method</label>
+                        <select
+                          id="pay-method"
+                          value={paymentMethod}
+                          onChange={(e) => setPaymentMethod(e.target.value)}
+                        >
+                          <option value="UPI">UPI</option>
+                          <option value="Card">Card</option>
+                          <option value="Cash">Cash</option>
+                          <option value="Insurance">Insurance</option>
+                        </select>
+                      </div>
+                    </div>
+                    {formError ? <div className="hms-form-error">{formError}</div> : null}
+                    <div style={{ marginTop: '8px' }}>
+                      <button type="submit" className="primary-sm">Record Payment</button>
+                    </div>
+                  </form>
+                ) : null}
+
+                <div className="hms-form-actions">
+                  <button type="button" className="secondary-btn" onClick={() => handleDownloadReceipt(liveInv)}>
+                    <FiDownload /> Download
+                  </button>
+                  <button type="button" className="secondary-btn" onClick={() => window.print()}>
+                    <FiPrinter /> Print
+                  </button>
+                  <button type="button" className="primary-sm" onClick={() => setModalMode(null)}>
+                    Close
+                  </button>
+                </div>
+              </>
+            );
+          })()
         ) : null}
       </Modal>
     </>

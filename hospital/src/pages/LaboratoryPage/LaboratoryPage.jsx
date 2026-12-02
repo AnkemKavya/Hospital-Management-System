@@ -121,7 +121,7 @@ function LaboratoryPage() {
     });
   }, [visibleLabRequests, search, statusFilter]);
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!formData.patient) {
       setFormError('Please select a patient.');
@@ -148,10 +148,12 @@ function LaboratoryPage() {
       notes: formData.notes.trim(),
     };
 
-    if (modalMode === 'edit' && selectedLab) {
-      updateLabRequest(selectedLab.id, payload);
-    } else {
-      addLabRequest(payload);
+    const res = modalMode === 'edit' && selectedLab
+      ? await updateLabRequest(selectedLab.id, payload)
+      : await addLabRequest(payload);
+    if (res && res.ok === false) {
+      setFormError(res.error);
+      return;
     }
     setModalMode(null);
   };

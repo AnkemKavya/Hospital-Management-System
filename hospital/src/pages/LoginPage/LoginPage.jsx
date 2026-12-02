@@ -12,16 +12,17 @@ function LoginPage() {
 
   const [selectedAccountId, setSelectedAccountId] = useState('ACC-ADMIN');
   const [email, setEmail] = useState('admin@medixhospital.com');
-  const [password, setPassword] = useState('••••••••');
+  const [password, setPassword] = useState('Medix@2026');
   const [errorMsg, setErrorMsg] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [resetMode, setResetMode] = useState(false);
   const [resetEmail, setResetEmail] = useState('');
   const [resetPassword, setResetPassword] = useState('');
   const [resetFeedback, setResetFeedback] = useState('');
 
-  const adminAccounts = availableLoginAccounts.filter((a) => a.role === 'Administrator');
+  const adminAccounts = availableLoginAccounts.filter((a) => a.role === 'Administrator' || a.role === 'Manager');
   const doctorAccounts = availableLoginAccounts.filter((a) => a.role === 'Doctor');
-  const staffAccounts = availableLoginAccounts.filter((a) => a.role !== 'Administrator' && a.role !== 'Doctor');
+  const staffAccounts = availableLoginAccounts.filter((a) => a.role !== 'Administrator' && a.role !== 'Manager' && a.role !== 'Doctor');
 
   const handleAccountSelect = (accountId) => {
     setSelectedAccountId(accountId);
@@ -29,23 +30,27 @@ function LoginPage() {
     const found = availableLoginAccounts.find((a) => a.id === accountId);
     if (found) {
       setEmail(found.email);
-      setPassword(found.id === 'ACC-ADMIN' ? '••••••••' : 'Medix@2026');
+      setPassword('Medix@2026');
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
-    const res = authenticate({ email, password });
+    setSubmitting(true);
+    const res = await authenticate({ email, password });
+    setSubmitting(false);
     if (!res.ok) {
       setErrorMsg(res.error);
     }
   };
 
-  const handleResetSubmit = (e) => {
+  const handleResetSubmit = async (e) => {
     e.preventDefault();
     setResetFeedback('');
-    const res = resetAccountPassword(resetEmail, resetPassword);
+    setSubmitting(true);
+    const res = await resetAccountPassword(resetEmail, resetPassword);
+    setSubmitting(false);
     if (!res.ok) {
       setErrorMsg(res.error);
       return;
@@ -180,7 +185,9 @@ function LoginPage() {
             <span>Remember me</span>
           </label>
 
-          <button type="submit" className="login-btn">Sign In</button>
+          <button type="submit" className="login-btn" disabled={submitting}>
+            {submitting ? 'Signing In...' : 'Sign In'}
+          </button>
 
           <div className="security-note">Protected by role-based access control · HIPAA compliant</div>
         </form>

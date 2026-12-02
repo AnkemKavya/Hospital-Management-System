@@ -58,7 +58,7 @@ function SettingsPage() {
     updateSettings('preferences', prefsForm);
   };
 
-  const handleSaveSecurity = (e) => {
+  const handleSaveSecurity = async (e) => {
     e.preventDefault();
     if (securityForm.newPassword || securityForm.confirmPassword) {
       if (!securityForm.currentPassword) {
@@ -73,14 +73,14 @@ function SettingsPage() {
         setErrorMsg('New password and confirmation do not match.');
         return;
       }
-      const pwRes = resetAccountPassword(currentUser.email, securityForm.newPassword);
+      const pwRes = await resetAccountPassword(currentUser.email, securityForm.newPassword, securityForm.currentPassword);
       if (!pwRes.ok) {
         setErrorMsg(pwRes.error || 'Could not update password.');
         return;
       }
     }
     setErrorMsg('');
-    updateSettings('security', {
+    await updateSettings('security', {
       sessionTimeout: securityForm.sessionTimeout,
       twoFactorEnabled: securityForm.twoFactorEnabled,
       passwordUpdatedAt: securityForm.newPassword ? 'Updated today' : settings.security.passwordUpdatedAt,
