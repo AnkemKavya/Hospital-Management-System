@@ -1,1 +1,321 @@
-/* Login page styles are shared with the dashboard theme in App.css. */
+/* Login Page Layout, Hero Image Overlay, Custom Role Dropdown, and Responsive Rules */
+.login-screen {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  min-height: 100vh;
+  width: 100%;
+  background: #092327;
+  overflow-x: clip;
+}
+
+.login-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 36px 46px;
+  color: #edf9f5;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: linear-gradient(155deg, #145557 0%, #10353b 58%, #092327 100%);
+}
+
+.login-hero-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0.26;
+  transform: scale(1.02);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.login-hero-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    145deg,
+    rgba(16, 53, 59, 0.86) 0%,
+    rgba(14, 65, 67, 0.74) 48%,
+    rgba(9, 35, 39, 0.92) 100%
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+.login-hero-content {
+  position: relative;
+  z-index: 2;
+  max-width: 520px;
+}
+
+.login-hero .hero-card {
+  background: rgba(16, 53, 59, 0.5);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(154, 230, 200, 0.22);
+  box-shadow: 0 8px 24px rgba(5, 22, 25, 0.22);
+}
+
+.login-panel-col {
+  background: #092327;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 36px;
+}
+
+.login-panel-col .login-panel {
+  width: 100%;
+  max-width: 440px;
+  padding: 0;
+  background: transparent;
+}
+
+/* Custom Accessible User Account Dropdown */
+.account-dropdown-wrap {
+  position: relative;
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.account-dropdown-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid rgba(154, 230, 200, 0.2);
+  border-radius: 10px;
+  background: #0d3136;
+  color: #edf9f5;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.account-dropdown-trigger:hover {
+  border-color: rgba(53, 201, 154, 0.55);
+  background: #103a40;
+}
+
+.account-dropdown-trigger.open,
+.account-dropdown-trigger:focus-visible {
+  outline: none;
+  border-color: #2ecc95;
+  box-shadow: 0 0 0 3px rgba(46, 204, 149, 0.18);
+  background: #103a40;
+}
+
+.account-trigger-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.account-role-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgba(41, 174, 129, 0.16);
+  border: 1px solid rgba(53, 201, 154, 0.28);
+  color: #46dba3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  flex-shrink: 0;
+}
+
+.account-role-icon.doctor {
+  background: rgba(53, 201, 154, 0.18);
+  color: #5ee3b3;
+}
+
+.account-role-icon.staff {
+  background: rgba(158, 212, 196, 0.14);
+  color: #9ed4c4;
+}
+
+.account-trigger-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.account-primary-name {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #edf9f5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account-secondary-meta {
+  font-size: 0.74rem;
+  color: rgba(196, 229, 218, 0.74);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account-chevron {
+  color: #79efc2;
+  font-size: 1rem;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.account-chevron.rotated {
+  transform: rotate(180deg);
+}
+
+.account-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 60;
+  max-height: min(300px, 44vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #0b2b30;
+  border: 1px solid rgba(154, 230, 200, 0.24);
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: 0 16px 36px rgba(3, 15, 18, 0.56);
+}
+
+.account-dropdown-menu::-webkit-scrollbar {
+  width: 6px;
+}
+
+.account-dropdown-menu::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 6px;
+}
+
+.account-dropdown-menu::-webkit-scrollbar-thumb {
+  background: rgba(70, 219, 163, 0.32);
+  border-radius: 6px;
+}
+
+.account-group {
+  margin-bottom: 6px;
+}
+
+.account-group:last-child {
+  margin-bottom: 0;
+}
+
+.account-group-heading {
+  padding: 6px 10px 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #46dba3;
+  border-bottom: 1px solid rgba(154, 230, 200, 0.1);
+  margin-bottom: 4px;
+}
+
+.account-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #edf9f5;
+  text-align: left;
+  cursor: pointer;
+  margin-bottom: 2px;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.account-option:hover,
+.account-option.highlighted {
+  background: rgba(41, 174, 129, 0.16);
+  border-color: rgba(70, 219, 163, 0.28);
+}
+
+.account-option.selected {
+  background: rgba(41, 174, 129, 0.24);
+  border-color: rgba(53, 201, 154, 0.52);
+}
+
+.account-option-check {
+  color: #46dba3;
+  font-size: 0.92rem;
+  flex-shrink: 0;
+}
+
+.account-empty-state {
+  padding: 12px;
+  font-size: 0.8rem;
+  color: rgba(196, 229, 218, 0.72);
+  text-align: center;
+}
+
+@media (max-width: 1024px) {
+  .login-screen {
+    grid-template-columns: 1.05fr 0.95fr;
+  }
+
+  .login-hero {
+    padding: 30px 30px;
+  }
+
+  .login-panel-col {
+    padding: 28px 26px;
+  }
+}
+
+@media (max-width: 860px) {
+  .login-screen {
+    grid-template-columns: 1fr;
+  }
+
+  .login-hero {
+    padding: 28px 24px;
+  }
+
+  .login-hero-content {
+    max-width: 100%;
+  }
+
+  .login-panel-col {
+    padding: 28px 24px 38px;
+  }
+}
+
+@media (max-width: 520px) {
+  .login-hero {
+    padding: 22px 18px;
+  }
+
+  .hero-grid {
+    gap: 8px;
+  }
+
+  .hero-card {
+    padding: 11px 12px;
+    min-height: 70px;
+  }
+
+  .login-panel-col {
+    padding: 24px 18px 34px;
+  }
+
+  .account-dropdown-menu {
+    max-height: min(240px, 42vh);
+  }
+}

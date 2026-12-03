@@ -1,4 +1,4 @@
-const TOKEN_STORAGE_KEY = 'medireach_jwt_token';
+const TOKEN_STORAGE_KEY = 'medix_jwt_token';
 
 export const API_BASE_URL =
   process.env.REACT_APP_API_URL || 'http://localhost:5050/api';
@@ -44,7 +44,7 @@ export async function apiRequest(path, options = {}) {
     return {
       ok: false,
       status: 0,
-      error: 'Unable to reach MediReach API server. Please ensure the backend service is running.',
+      error: 'Unable to reach Medix API server. Please ensure the backend service is running.',
       data: null,
     };
   }

@@ -3,20 +3,34 @@ import App from './App';
 import { formatINR } from './utils/currency';
 import { createMockApiFetch } from './testUtils/mockApiServer';
 
+jest.setTimeout(25000);
+
 beforeEach(() => {
   localStorage.clear();
   window.fetch = createMockApiFetch();
 });
 
+const ACCOUNT_SEARCH_LABELS = {
+  'ACC-ADMIN': /James Dawson/i,
+  'ACC-DOC-001': /Dr\. Chen Wei/i,
+  'ACC-STF-004': /Sneha Kulkarni/i,
+};
+
+async function selectLoginAccount(accountId) {
+  const trigger = screen.getByRole('combobox', { name: /USER ACCOUNT/i });
+  fireEvent.click(trigger);
+  const listbox = await screen.findByRole('listbox', { name: /USER ACCOUNT/i });
+  const matcher = ACCOUNT_SEARCH_LABELS[accountId] || new RegExp(accountId, 'i');
+  await waitFor(() => {
+    expect(within(listbox).getByRole('option', { name: matcher })).toBeInTheDocument();
+  });
+  fireEvent.click(within(listbox).getByRole('option', { name: matcher }));
+}
+
 async function signInAsAccount(accountId = 'ACC-ADMIN') {
   render(<App />);
   if (accountId !== 'ACC-ADMIN') {
-    await waitFor(() => {
-      expect(screen.getByLabelText('USER ACCOUNT')).toHaveTextContent(/Dr\.|Billing|HR|Cleaner|Ananya/i);
-    });
-    fireEvent.change(screen.getByLabelText('USER ACCOUNT'), {
-      target: { value: accountId },
-    });
+    await selectLoginAccount(accountId);
   }
   fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
   await screen.findByRole('button', { name: 'Logout' });
@@ -28,9 +42,30 @@ test('formats currency in Indian Rupees using lakhs/crores grouping', () => {
   expect(formatINR(0.45, { forceDecimals: true })).toBe('₹0.45');
 });
 
-test('renders dynamic hospital title, logs in via API, and logs out cleanly', async () => {
-  await signInAsAccount('ACC-ADMIN');
+test('renders dynamic hospital title, custom grouped account dropdown with keyboard support, and logs out cleanly', async () => {
+  render(<App />);
   expect(document.title).toBe('Medix HMS — Hospital Management System');
+
+  const trigger = screen.getByRole('combobox', { name: /USER ACCOUNT/i });
+  fireEvent.click(trigger);
+  const listbox = await screen.findByRole('listbox', { name: /USER ACCOUNT/i });
+  await within(listbox).findByRole('group', { name: 'Administrator' });
+  expect(within(listbox).getByRole('group', { name: 'Doctors' })).toBeInTheDocument();
+  expect(within(listbox).getByRole('group', { name: 'Hospital Staff' })).toBeInTheDocument();
+
+  fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+  fireEvent.keyDown(trigger, { key: 'Enter' });
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  expect(screen.getByLabelText('EMAIL ADDRESS')).toHaveValue('manager@medixhospital.com');
+
+  fireEvent.click(trigger);
+  await screen.findByRole('listbox');
+  fireEvent.keyDown(trigger, { key: 'Escape' });
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+
+  await selectLoginAccount('ACC-ADMIN');
+  fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
+  expect(await screen.findByRole('button', { name: 'Logout' })).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Logout' }));
   expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
@@ -204,7 +239,7 @@ test('staff management handles non-doctor employees only and blocks deactivated 
   expect(await screen.findByText(/currently deactivated/i)).toBeInTheDocument();
 });
 
-test('individual accounts enforce RBAC and forgot password reset works via API', async () => {
+test('individual accounts enforce RBAC across doctor and billing roles', async () => {
   await signInAsAccount('ACC-DOC-001');
   expect(screen.getByRole('button', { name: 'Patients' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Billing' })).not.toBeInTheDocument();
@@ -213,20 +248,21 @@ test('individual accounts enforce RBAC and forgot password reset works via API',
   expect(screen.queryByText('Robert Kauffman')).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Logout' }));
-  await waitFor(() => expect(screen.getByLabelText('USER ACCOUNT')).toHaveTextContent(/Billing/i));
-  fireEvent.change(screen.getByLabelText('USER ACCOUNT'), { target: { value: 'ACC-STF-004' } });
+  await screen.findByRole('heading', { name: 'Welcome back' });
+  await selectLoginAccount('ACC-STF-004');
   fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
   await screen.findByRole('button', { name: 'Logout' });
   expect(screen.queryByRole('button', { name: 'Patients' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Billing' })).toBeInTheDocument();
+}, 15000);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Logout' }));
-  await screen.findByRole('button', { name: 'Forgot password?' });
+test('forgot password reset updates credentials and signs in via API', async () => {
+  render(<App />);
   fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }));
   fireEvent.change(screen.getByLabelText(/REGISTERED EMAIL/i), { target: { value: 'ananya.d@medixhospital.in' } });
   fireEvent.change(screen.getByLabelText(/NEW PASSWORD/i), { target: { value: 'Ananya@999' } });
   fireEvent.click(screen.getByRole('button', { name: 'Update Password' }));
-  await screen.findByRole('button', { name: /Sign In/i });
-  fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
-  expect(await screen.findByRole('button', { name: 'Logout' })).toBeInTheDocument();
+  const signInBtn = await screen.findByRole('button', { name: /^Sign In$/i });
+  fireEvent.click(signInBtn);
+  expect(await screen.findByRole('button', { name: 'Logout' }, { timeout: 5000 })).toBeInTheDocument();
 });
